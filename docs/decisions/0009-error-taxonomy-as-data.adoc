@@ -6,7 +6,7 @@ Date: 2026-11-09
 
 == Status
 
-Accepted (generators in `scripts/gen-runbooks.py`, `scripts/gen-matrix.py`; `--check` mode for CI drift).
+Accepted (generators in `scripts/gen-runbooks.sh`, `scripts/gen-matrix.sh`; `--check` mode for CI drift).
 
 == Context
 

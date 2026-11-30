@@ -10,6 +10,8 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 
 ==== Added
 
+* `creusot` runs on every pull request (no path filter) so it can be a required check, and `.github/rulesets/Required-Checks.json`
+  lists the eight check runs the owner may require: chaos, Rust CI, estate-rules, mint-gates, the three secret-scan jobs and creusot.
 * Minted from `hyperpolymath/rsr-template-repo` with the `rust-cli` archetype; deed identity filled (IS, IS-NOT, chain).
 * Phase 0 results: ADRs 0004–0011, threat model, maintainers' abandonment contract, Phase 0 report with measured numbers,
   prior-art survey, estate-integration notes, upstream notes and the beyond-repo list.
@@ -127,6 +129,10 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 * The bash prototype is retired as an oracle (ADR 0016, owner ruling 2026-11-30). `chaos-gate.sh` runs the chaos suite
   against the Rust launcher in both styles and checks the pass count against `scripts/proto/chaos.expected` (128);
   `tests/chaos_gate_test.sh` checks the gate's refusals with a stub suite. Review points P5 and P8 are closed.
+* The launcher is held to a complexity budget instead of a 2,000-line cap (ADR 0015, owner ruling 2026-11-30): at
+  most 1,000 logical lines and 400 cognitive complexity over the hand-written Rust of every shipped binary, measured by
+  `scripts/check-launcher-budget.sh` with `rust-code-analysis-cli` 0.0.25. Generated code, tests and data-only table
+  regions do not count. `wiki-sync.yml` runs it on every change to `src/**`; the line count stays as an advisory script.
 
 ==== Not yet
 
