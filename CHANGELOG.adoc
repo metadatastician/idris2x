@@ -141,6 +141,11 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
   most 1,000 logical lines and 400 cognitive complexity over the hand-written Rust of every shipped binary, measured by
   `scripts/check-launcher-budget.sh` with `rust-code-analysis-cli` 0.0.25. Generated code, tests and data-only table
   regions do not count. `wiki-sync.yml` runs it on every change to `src/**`; the line count stays as an advisory script.
+* `idris2x pin` writes `idris2x.lock` as I-JSON in JCS form (RFC 8785) with one final newline, instead of indented JSON
+  (owner ruling 2026-11-30), so a lock has one canonical byte form. *Migration:* nothing to do. Every launcher reads
+  both forms, and the next `idris2x pin` rewrites an indented lock canonically; the change shows as a one-time diff of
+  the whole file. `tests/lock_jcs_test.sh` checks the bytes with `scripts/check-ijson-jcs.sh`, with two negative
+  controls.
 
 ==== Not yet
 

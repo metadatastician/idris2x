@@ -171,7 +171,9 @@ pub fn pin(ver: &str) -> R<()> {
             let kept = [format!("{}\n{}\n", two[0], two[1]).as_bytes(), &body].concat();
             put(&m, &kept).map_err(|e| write_failed("keeping the channel manifest", &e, &m))?;
         }
-        let w = put(Path::new(&lf), format!("{new:#}\n").as_bytes());
+        // I-JSON, serialised by JCS (RFC 8785) with a final newline: compact, keys in order (serde_json's map is sorted, and
+        // every key is ASCII). Owner ruling 2026-11-30. Readers still accept an indented lock from an earlier launcher.
+        let w = put(Path::new(&lf), format!("{new}\n").as_bytes());
         w.map_err(|e| write_failed("writing the lock", &e, Path::new(&lf)))?;
         note(&format!("pinned idris2 {ver} (channel v{cv}) into {lf} for: {targets}"));
         Ok(())
