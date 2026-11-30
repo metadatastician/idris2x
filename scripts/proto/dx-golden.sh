@@ -68,6 +68,7 @@ E-CAPSULE-INVALID|pin-mismatch|digest=sha256:$A|version=0.8.0|found=0.7.0
 E-CHANNEL-ROLLBACK|version-went-back|url=https://channel.example.org/v1.json|seen=7|offered=5|version=0.8.0
 E-CHANNEL-ROLLBACK|seen-version-unknown|lock=idris2x.lock|problem=EOF while parsing an object at line 1 column 20
 E-CHANNEL-EXPIRED|expired|url=https://channel.example.org/v1.json|expires=2026-10-01T00:00:00Z|now=2026-11-16T09:30:00Z|version=0.8.0
+E-STORE-IO|package-path|path=/home/ada/.cache/idris2x/packages|detail=expected a real directory
 E-STORE-IO|cannot-create|path=/opt/shared/idris2x
 E-STORE-IO|write-failed|detail=downloading the capsule ((23) Failure writing output to destination)|path=/home/ada/.cache/idris2x
 E-STORE-IO|rename-failed|path=/home/ada/.cache/idris2x/store/sha256-$A

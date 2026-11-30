@@ -200,7 +200,7 @@ Rendered text: link:ERROR-CATALOGUE-RENDERED.adoc[generated page].
 | `E-HASH-MISMATCH` `store-modified`
 | An installed capsule fails its own checksums
 | The store entry's path
-| `rm -rf <entry> && idris2x install --locked`, the path quoted when it needs it (none)
+| Move the existing entry into a new backup directory, then reinstall from the lock (none).
 | Fix was `idris2x gc --purge sha256:…`. *That flag does not exist.* `sha256sum` output also leaked to the terminal.
   The new fix is tested end to end: chaos runs the printed command and then `verify` passes.
 
