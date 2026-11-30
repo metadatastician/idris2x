@@ -169,6 +169,10 @@ predecessors did.
 | yes
 | the repo deed: universal AI entry point; family-7 allocation manifest + ply tree folded in (standards#837 pilot). Filename carries the repo slug (deed dispatch <stem>_chora.deed), so repo-init renames it at mint
 
+| `lab/`
+| optional
+| experiments outside the shipped tree and outside the src/ totality gate: the compiler-diagnostics lab (owner ruling 2026-11-30, D1/D8 in docs/dx/compiler-errors/DESIGN.adoc)
+
 | `launcher.sh`
 | yes
 | --setup/--doctor/--heal/--ai-setup (launcher-standard 0.6.0); the one file a newcomer runs first

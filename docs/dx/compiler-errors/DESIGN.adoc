@@ -31,7 +31,7 @@ that function:
                                                                     --(IDE mode)--> :error with a span
 ----
 
-* `src/lab/diagnostics/Diagnostic.idr` holds the record and both renderers. It imports nothing from the compiler, so
+* `lab/diagnostics/Diagnostic.idr` holds the record and both renderers. It imports nothing from the compiler, so
   idris2-lsp, PanLL or typell can depend on it alone. Its fields:
 ** `code`, a stable name;
 ** `title`;
@@ -43,9 +43,9 @@ that function:
 ** `suggestions`, each marked `Confident` or `Possible`;
 ** `explain`, a link to the explanation page;
 ** `original`, the stock text, verbatim.
-* `src/lab/diagnostics/FromError.idr` maps `Error` to a `Diagnostic`. A class it does not yet structure gets the
+* `lab/diagnostics/FromError.idr` maps `Error` to a `Diagnostic`. A class it does not yet structure gets the
   code `IDR-X0000` and keeps the stock text: nothing is silently reworded (invariant I3, loud by default).
-* `src/lab/diagnostics/Main.idr` is the `idris2-diag FILE.idr` command, and `--json` gives one JSON object per line.
+* `lab/diagnostics/Main.idr` is the `idris2-diag FILE.idr` command, and `--json` gives one JSON object per line.
   The member order is sorted (the JCS order), but it is not certified JCS, because numbers and escapes have not been
   checked against RFC 8785.
 
@@ -63,14 +63,15 @@ The two types in a mismatch carry no roles in Idris 2 (`SURVEY.adoc`). The lab w
   prints "one side / other side" and claims no roles.
 
 A wrong "expected"/"given" label is worse than none (rubric R6), so the lasting fix belongs upstream. Make roles part
-of the error's *type*: add a field `UnifyRoles = GivenExpected | ExpectedGiven | Unknown` to `CantConvert` and
+of the error's *type*: add a field `Roles = GivenFirst | ExpectedFirst | RolesUnknown` to `CantConvert` and
 `WhenUnifying`, set where each is thrown, and flipped by `convertErrorS`. That is the "constraint provenance" Elm
 added at no measurable cost. An unknown role is then a value the printer must handle, not a silent guess.
 
 This matches the estate through-line (equivalence as identity, provenance as type, ADR 0012). It is the change most
 worth a proof: a small Idris 2 model showing that every path that flips the pair also flips the role tag. The model
 uses the same technique as `verification/proofs/idris2/Diagnostics/Provenance.idr`, and the rule is Idris 2 for
-engineering properties (PROOF-POLICY). It is not written yet.
+engineering properties (PROOF-POLICY). It is written: `verification/proofs/idris2/Diagnostics/UnifyRoles.idr` (T1 to T4, checked 2026-11-30; see
+`docs/upstream/unify-roles.adoc`).
 
 == Codes are names
 
@@ -136,7 +137,7 @@ launcher's codes are exit statuses of idris2x and these are compiler diagnostics
 === The four questions
 
 Can a diagnostic be a machine-readable record in the estate's grammars, checked by a k9 contract?::
-*Yes, cleanly.* `src/lab/diagnostics/diagnostic.ncl` states the `Diagnostic` record as a Nickel contract. It is pure
+*Yes, cleanly.* `lab/diagnostics/diagnostic.ncl` states the `Diagnostic` record as a Nickel contract. It is pure
 validation with no side effects, so it sits in the k9 *Yard* tier. Besides shape, it checks:
 +
 * the registered code;
@@ -219,12 +220,18 @@ G5. The accessibility standard has an "error-prevention" section (`STANDARD.a2ml
 Each has a recommended option first. The most elegant and correct long-term option is labelled *[elegant]*. Where the
 recommendation differs, the reason is given.
 
+*Ruled by the owner on 2026-11-30 (selector, relayed by the decision desk):* D1 and D8 together: keep the lab in
+idris2x but outside `src/`, at `lab/diagnostics/`, so the totality gate's scan of `src/` stays exception-free; the
+escape-hatch allowlist is not touched; a separate repository stays possible later. D2: the first upstream proposal is
+roles in the error type, backed by an Idris 2 proof; its draft is `../../upstream/unify-roles.adoc`, with the proof `verification/proofs/idris2/Diagnostics/UnifyRoles.idr`, and nobody contacts
+idris-lang until the owner approves the text. D3 to D7 are still open; their recommended options are this lab's
+*provisional* defaults.
+
 D1. Where this work lives::
 . *Recommended [elegant]:* a new estate repository, for example `idris2-diagnostics`, holding the lab, the corpus and
   the explanation pages. Compiler error design is not toolchain provision, and idris2x's IS names neither. idris2x
   would ship its renderer in capsules later.
-. Alternative: keep it in idris2x under `src/lab/` and `tests/diagnostics-lab/` (where this PR puts it), and move it
-  once it grows.
+. Alternative: keep it in idris2x and move it once it grows. *Chosen* (with D8), at `lab/diagnostics/`.
 +
 Out of the box: put nothing in the estate at all, and do the work directly as an upstream branch in a personal fork
 of Idris 2. That is quickest for upstream review, but loses the estate's corpus and receipts.
@@ -239,6 +246,11 @@ D5. Evaluation with people: a small study coded with Marceau et al.'s edit rubri
   *recommended* before any claim that the new messages help people. The alternative is message-text rubrics only,
   which can never support that claim.
 D6. A second rater for the rubric scores: a person *(recommended)*, or none (scores stay single-rater, marked so).
+D7. Suggestions: every suggestion is marked confident or possible, and none is given when no rule matches. This is a
+  middle course between Marceau et al. (no fixes) and Elm, Rust and Barik 2018 (resolutions) *(recommended,
+  provisional)*. The alternative is to drop suggestions for novices.
+D8. The totality gate: move the lab out of `src/` *(chosen)*, or allowlist the eight functions that reach the
+  non-total compiler library.
 
 == Beyond this repository (for the owner's tracking list)
 

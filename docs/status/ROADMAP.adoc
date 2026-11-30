@@ -51,7 +51,9 @@ Windows Tier 2 and the bounded maintenance agent stay in Phase 3 as tracked foll
 * [ ] Error-message and DX design system applied to every output (parallel DX thread)
 * [ ] Compiler error messages (lab, 2026-11-30, `docs/dx/compiler-errors/`): a structured diagnostic and renderer built
   against the unmodified Idris 2 0.8.0 API package; 12-program authored corpus scored on an 8-criterion rubric fixed
-  before scoring (RESULTS.adoc). Not wired into CI; nothing offered upstream; placement in this repo is decision D1.
+  before scoring (RESULTS.adoc). The lab lives in `lab/diagnostics/` (owner ruling D1/D8, 2026-11-30). The first upstream
+  proposal (roles in the error type, D2) is drafted in `docs/upstream/unify-roles.adoc` with its proof
+  `Diagnostics/UnifyRoles.idr`; not sent. Not wired into CI.
 * [ ] Dogfood in estate proof lanes
 
 === Phase 2 — Trust layer

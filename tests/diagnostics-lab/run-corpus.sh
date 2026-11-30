@@ -5,7 +5,7 @@
 #
 # usage: run-corpus.sh IDRIS2 IDRIS2_DIAG [--check]
 #   IDRIS2       the stock compiler (idris2 0.8.0, unmodified)
-#   IDRIS2_DIAG  the lab renderer built from src/lab/diagnostics
+#   IDRIS2_DIAG  the lab renderer built from lab/diagnostics
 #   --check      compare with the committed outputs instead of writing them;
 #                exit 1 on any difference (the golden test)
 #

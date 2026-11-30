@@ -67,6 +67,14 @@ them.
 | not applicable (engineering)
 | None. The six negatives run in `cargo test` and in the `check` job of `.github/workflows/wiki-sync.yml`; these are tests, not a proof receipt.
 
+| DX-ROLES-1
+| Design model for an upstream proposal, not idris2x or Idris 2 code: if every swap of a unification error's pair also flips a role tag, the given and expected terms read through the tag are unchanged by any history of swaps (T1, T2); reading roles by position is wrong after one swap (T3); and no function of the untagged pair recovers the given term for every history (T4). `verification/proofs/idris2/Diagnostics/UnifyRoles.idr`; proposal `docs/upstream/unify-roles.adoc`. Rests on the unifier abstraction below.
+| `proven`
+| `ungraded`
+| not applicable (engineering)
+| not applicable (engineering)
+| None yet. Checked by hand on 2026-11-30 with Idris 2 0.8.0 (Chez 10.4.1): `scripts/check-proofs.sh idris2` passes the module, `:m` answers `No holes`, and `:total` reports the theorems total; its overall line is `RESULT: FAIL (1 failure(s), 0 unexpected pass(es))`, the known `Coaptation.idr` failure, as for DX-PROV-1. A mutant whose swap does not flip the tag is rejected (T1 fails to type-check). No headless, pinned receipt exists.
+
 | STORE-1
 | Unpacking a capsule writes only inside its staging tree. What exists (milestone 2): in `src/store.rs`, `plain` refuses a member name that is absolute or has `..`; `inside` refuses a link target whose walk from the archive root would climb above it; `parents` creates a member's parent directories one at a time and refuses any that exists but is not a real directory; and after the last member every symbolic link is resolved and must land in the tree. `tests/install.rs` has twelve archives that must be refused as unsafe and links that must be kept. Planned verifiers, neither run: Creusot with Pearlite contracts, and Verus, both scoped to `plain` and `inside` (a name passes only if no prefix of its components has negative depth). Whether either can reason about `std::path::Components` has not been checked; if not, the contract is stated over a list of components and the `Path` wrapper becomes a boundary below. `parents` and the final link check act on the file system and are out of reach of both.
 | `open`
@@ -150,6 +158,10 @@ List every axiom, `ASSUMED` boundary specification (third-party code, PROOF-POLI
 | Format checks
 | `checkDigest` and `checkVersion` are trusted by inspection, not proved, to admit no shell syntax: a digest is 64 characters from `0-9a-f`, a version is two to four runs of one to 19 decimal digits separated by dots, so every run fits in 64 bits and two versions always compare. The prototype applies the same checks in `scripts/proto/idris2x.sh` `resolve`, and the Rust launcher in `src/msg.rs` `check_digest` and `check_version`.
 | DX-PROV-1, DX-PROV-2
+
+| Unifier abstraction
+| The model treats Idris 2's unifier as a history of swap-or-not steps applied to one error on its way out (`convertErrorS` in Idris 2's `Core/Unify.idr`, tag `v0.8.0`). It does not model where errors are first thrown, nor which throw sites know their roles: the proposal makes unknown roles an explicit `RolesUnknown` value instead.
+| DX-ROLES-1
 
 | `tar` headers (`ASSUMED`, third-party)
 | The `tar` crate returns each member's name, link name, kind and mode as the archive holds them. The launcher's own checks act on those values; the crate's parsing is not checked.

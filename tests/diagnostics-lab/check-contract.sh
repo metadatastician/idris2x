@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MPL-2.0
 # SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell
-# check-contract.sh — apply the Nickel contract src/lab/diagnostics/diagnostic.ncl
+# check-contract.sh — apply the Nickel contract lab/diagnostics/diagnostic.ncl
 # (k9 Yard tier: pure validation) to every recorded JSON diagnostic, and check
 # that it REJECTS seven corrupted records. A contract that accepts everything is
 # no contract, so the negatives are part of the pass.
@@ -10,7 +10,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 N=${1:?usage: check-contract.sh NICKEL}
-C="$here/../../src/lab/diagnostics/diagnostic.ncl"
+C="$here/../../lab/diagnostics/diagnostic.ncl"
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 check() { (cd "$W" && "$N" export --format json <<< "let D = import \"$C\" in ((import \"line.json\") | D.Diagnostic | D.ExplainMatches)" >/dev/null 2>&1); }
 pass=0; fail=0
