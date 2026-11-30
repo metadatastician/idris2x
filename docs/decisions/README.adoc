@@ -23,5 +23,6 @@ idris2x (Phase 0, measured on real builds; see link:../status/PHASE0-REPORT.adoc
 * link:0013-vendoring-tier1-ci-only.adoc[0013] Vendor only the Tier 1 crates, in CI, with our own filter; `cargo deny` beside it
 * link:0014-per-capsule-package-prefix.adoc[0014] The compiler installs packages under a per-capsule prefix outside the store (proposed)
 * link:0015-launcher-complexity-budget.adoc[0015] A complexity budget (logical lines and cognitive complexity) for what idris2x ships, in place of the line cap
+* link:0016-retire-the-prototype-as-oracle.adoc[0016] The bash prototype is retired as an oracle; the chaos gate runs the Rust launcher alone
 
 A change to the channel schema, lock schema, exit codes or support matrix is Class C and needs a new ADR.

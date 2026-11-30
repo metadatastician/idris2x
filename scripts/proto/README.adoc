@@ -2,6 +2,13 @@
 // SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
 = Phase 0 prototype (throwaway, but tested)
 
+[NOTE]
+====
+`idris2x.sh` is *retired* as an oracle (ADR 0016, 2026-11-30). The chaos gate (`chaos-gate.sh`) runs `chaos.sh`
+against the Rust launcher only, in both message styles, and checks the pass count against `chaos.expected`.
+`make-capsule.sh`, `chaos.sh`, `dx-golden.sh`, `render.jq` and `clean.jq` are still in use.
+====
+
 Three bash scripts that proved the design before any Go was written. They are *not* the product; the Go launcher
 replaces `idris2x.sh`, and the factory CI replaces `make-capsule.sh`. `chaos.sh` lives on as the specification of
 the failure-mode test suite the Go launcher must pass.
@@ -14,7 +21,7 @@ the failure-mode test suite the Go launcher must pass.
 | `chaos.sh` + `examples/fixture_server.rs` | 15 drill groups: happy path, 404 primary, flipped byte, truncation + resume, 4 concurrent installs, disk-full analogue, tampered manifest, wrong key, rollback, expiry (+override), offline, air-gap bundle, lock contention, unsafe tar, paths with spaces, gc, canaries via `selftest`
 |===
 
-.Run (Linux, after `apt-get install jq zstd signify-openbsd libgmp-dev`, then `cargo build --example fixture_server`)
+.Run (Linux, after `apt-get install jq zstd signify-openbsd libgmp-dev`, `cargo build --release --locked` and `cargo build --example fixture_server`; chaos.sh drills `target/release/idris2x` unless `IDRIS2X_BIN` names another one)
 ----
 FIXTURE_SERVER=target/debug/examples/fixture_server scripts/proto/chaos.sh <chez-prefix> <idris2-prefix> <chez-src> <idris2-src>
 tests/canaries/run.sh <capsule-root> [--quick]

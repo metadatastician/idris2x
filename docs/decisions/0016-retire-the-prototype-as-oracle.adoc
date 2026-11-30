@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+= ADR 0016. The bash prototype is retired as an oracle; the chaos gate runs the Rust launcher alone
+
+Date: 2026-11-30
+
+== Status
+
+Accepted by the owner on 2026-11-30 (decision D5 of `docs/recon/IDRIS2X-RECON-2026-11-30.adoc`, through the hub):
+retire the prototype as an oracle. Retired, not deleted: `scripts/proto/idris2x.sh` stays in the tree and in git
+history, and is no longer run by any gate.
+
+== Context
+
+`scripts/proto/idris2x.sh` is the Phase 0 bash launcher. It proved the design before the Rust launcher existed. Since
+#14, `scripts/proto/chaos-gate.sh` has run the chaos suite four times: against the prototype and against the Rust
+launcher, each in both message styles. It failed unless all four agreed on the pass count. The prototype served as a
+second implementation, an oracle.
+
+That oracle has stopped being independent and has started to cost:
+
+* It already lags the Rust launcher. It lacks seven checks that the Rust `pin` has (review point P5 in the roadmap).
+  It takes no capsule lock in `exec` and accepts a cache path with a hidden character (P8). ADR 0014 (per-capsule
+  package prefix) adds another gap. Each gap must be either ported to bash or exempted from the comparison.
+* An oracle that has to be kept in step by hand is not independent. When both implementations are changed in the
+  same PR, by the same author, to match, agreement between them shows little.
+* Every behaviour change has to be written twice, once in bash. That runs against the launcher's complexity budget
+  (ADR 0015) and its purpose of surviving its maintainer.
+
+The comparison also guarded the size of the suite: four runs had to agree on the count. Removing it without a
+replacement would let the suite shrink without anyone noticing (I3).
+
+== Decision
+
+. `scripts/proto/chaos-gate.sh` runs `scripts/proto/chaos.sh` against the Rust launcher only, in both message styles
+  (a and b). It fails unless both runs pass with no failures, agree on the pass count, *and* match the expected count
+  committed in `scripts/proto/chaos.expected`. A change that adds or removes drills updates that file in the same PR,
+  where a reviewer sees it.
++
+`chaos.expected` holds 128, the count every run has agreed on since 2026-11-27. It is a stopgap. The chaos
+check-ID manifest (roadmap work package WP4: stable check IDs compared as a set, with an alarm when an expected
+failure starts to pass) replaces it. When the manifest lands, this file goes.
+. Behaviour is pinned instead by:
+.. the Rust launcher's tests (`cargo test`) and the chaos suite against the Rust launcher;
+.. the wording contract. `scripts/proto/dx-golden.sh --check` renders every error case through the prototype's
+   `__render` hook and compares it with `docs/dx/ERROR-CATALOGUE-RENDERED.adoc`;
+   `IDRIS2X_BIN=target/debug/idris2x scripts/proto/dx-golden.sh --check` checks that the Rust launcher renders the same
+   bytes. `wiki-sync.yml` runs both. The renderer (`render.jq`) is a page generator, not a launcher, and it stays;
+.. the chaos check-ID manifest (WP4), once it lands;
+.. an independent Idris 2 oracle where one helps. The first planned one is for the Sudoku acceptance test from #20.
+. Review points P5 and P8 (prototype parity) close by this ruling. The prototype is not ported forward.
+. `scripts/proto/idris2x.sh` stays where it is, with a header that says it is retired *as a launcher*. One part of
+  it stays in use: its `__render` hook, a thin wrapper over `render.jq` and `errors.toml`, is how `chaos.sh` gets the
+  expected text of each message, the same renderer `dx-golden.sh` uses for the wording contract. It renders text and
+  starts no launcher behaviour. `chaos.sh` now drills the Rust binary under `target/release` by default.
+  `make-capsule.sh`, `chaos.sh`, `dx-golden.sh`, `render.jq` and `clean.jq` in the same directory are still in use.
+
+== Consequences
+
+=== Positive
+* A behaviour change is written once, in Rust, and tested there.
+* The gate takes about half as long, because it makes two runs instead of four.
+* The pass count is pinned, so a drill dropped from the suite fails the gate.
+
+=== Negative
+* There is no second implementation. A fault that the Rust launcher and the chaos suite's expectations share goes
+  unseen. The check-ID manifest and an Idris 2 oracle reduce that risk, but do not remove it.
+* `chaos.expected` is one number, not a set. A drill swapped for another keeps the count. WP4 closes this.
+
+=== Neutral
+* Documents that describe the four-run gate as current are updated in this change. Records of what was run before
+  (CHANGELOG, PHASE0-REPORT, PROOF-STATUS receipts, the recon report) stay as written.

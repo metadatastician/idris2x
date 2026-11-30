@@ -8,14 +8,15 @@
 # wrong key, rollback, expiry, offline, air-gap bundle, lock contention, unsafe tar, paths with spaces.
 # Wording is a contract too: `says` compares the whole message with the text rendered from src/errors/errors.toml for the
 # expected case and the drill's real values, and dx-golden.sh pins that text. Run once per style: IDRIS2X_STYLE=a|b (default b).
-# IDRIS2X_BIN names the launcher to drill: the prototype beside this script by default, or the Rust binary. The
-# expected text always comes from the prototype's renderer, so a launcher is never checked against its own wording.
+# IDRIS2X_BIN names the launcher to drill: the Rust binary under target/release by default. The retired prototype
+# (ADR 0016) is no longer drilled, but the expected text still comes from its `__render` hook, a thin wrapper over
+# render.jq and errors.toml, so the launcher is never checked against its own wording.
 set -uo pipefail
 # The drills start from a known environment: no name the launcher resets (ADR 0005) is inherited from the caller. A CI
 # job or an Idris developer's shell may export IDRIS2_PREFIX, and this script's own variable of that name would then be
 # exported to every drill, where doctor rightly reports it.
 while read -r v; do unset "$v"; done < <(compgen -e | grep -E '^(IDRIS2_|DYLD_)|^(LD_LIBRARY_PATH|CHEZ|SCHEMEHEAPDIRS)$')
-P=$(cd "$(dirname "$0")" && pwd); X=${IDRIS2X_BIN:-$P/idris2x.sh}; R="$P/idris2x.sh"; V=$("$X" --version | cut -d" " -f2)
+P=$(cd "$(dirname "$0")" && pwd); X=${IDRIS2X_BIN:-$P/../../target/release/idris2x}; R="$P/idris2x.sh"; V=$("$X" --version | cut -d" " -f2)
 CHEZ_PREFIX=$1; IDRIS2_PREFIX=${2:-}; CHEZ_SRC=${3:-}; IDRIS2_SRC=${4:-}
 W=${CHAOS_WORK:-$(mktemp -d)}; OUT="$W/release"; mkdir -p "$OUT"; PORT=${PORT:-8099}
 export no_proxy="127.0.0.1,localhost" NO_PROXY="127.0.0.1,localhost" IDRIS2X_QUIET=1
