@@ -6,33 +6,35 @@
 Date: 2026-11-30. Scope: what the estate and prior art offer for Idris 2's error messages, explanations,
 learning support, editor support and teaching. Read-only: nothing outside this repository was changed.
 
-Sourcing rule: every claim names the file or page it was read from. Where only an abstract, metadata or a second-hand
+Sourcing rule: every claim names the file or page it was read from. A path into another repository is written relative to
+that repository's `src` directory and is always next to the repository's name: Idris 2 paths are at tag `v0.8.0`,
+idris2-lsp paths at its `main` branch, and estate paths at the commit read on 2026-11-30. Where only an abstract, metadata or a second-hand
 summary was read, it says so. Estate repositories were read as shallow clones on 2026-11-30, so their dates are the
 date of their newest commit only.
 
 == The finding that shapes the design
 
-Idris 2 already builds a structured value for every error. `data Error` in `src/Core/Core.idr` has about 80
+Idris 2 already builds a structured value for every error. `data Error` in `Core/Core.idr` has about 80
 constructors. For example, `CantConvert` and `CantSolveEq` carry a location, the context, the environment and both
 terms, and `WhenUnifying` wraps an inner `Error`, so the outer pair holds the whole types and the innermost pair holds
 the part that differs.
 
-That structure is then flattened to prose in one place: `perrorRaw` in `src/Idris/Error.idr`. Every consumer reads
+That structure is then flattened to prose in one place: `perrorRaw` in `Idris/Error.idr`. Every consumer reads
 the prose.
 
 * The REPL prints the prose.
 * The IDE protocol's error reply is `(:return (:error String [HIGHLIGHTING]) ID)`, a string with no position field
   (idris2.readthedocs.io, "IDE protocol").
 * idris2-lsp sends the rendered, de-annotated string as the LSP `message`, with `code`, `tags` and `data` all
-  `Nothing` (`src/Server/Diagnostics.idr`). It fills `relatedInformation` from the error constructor when it is in
+  `Nothing` (`Server/Diagnostics.idr`). It fills `relatedInformation` from the error constructor when it is in
   the same file.
 
 Two facts were checked in the 0.8.0 source and confirmed by running it (see `RESULTS.adoc`):
 
 * No Idris 2 error has a code or a stable name; constructors are the only identity.
 * *The two types in a mismatch have no recorded roles.* `checkExp` passes them as `got`, then `expected`
-  (`src/TTImp/Elab/Check.idr`, `convertWithLazy True fc elabinfo env got exp`). But other call sites pass other pairs,
-  and `convertErrorS` in `src/Core/Unify.idr` swaps the inner pair when its `swap` flag is set. A printer therefore
+  (`TTImp/Elab/Check.idr`, `convertWithLazy True fc elabinfo env got exp`). But other call sites pass other pairs,
+  and `convertErrorS` in `Core/Unify.idr` swaps the inner pair when its `swap` flag is set. A printer therefore
   cannot say which type the program gave and which the context expected. The stock text avoids the question with
   "Mismatch between: A and B".
 
@@ -174,7 +176,7 @@ Whether the expected/given labels mislead novices is an open question for the pe
 | hyperpolymath/nextgen-language-evangeliser
 | "Duolingo / Rosetta Stone for programming languages": six graded correspondence kinds, each with a pedagogy
   (README.adoc:42-54). The data is in JSON cartridges (`cartridges/reference/*.cartridge.json`), run by Deno
-  JavaScript. It has no Idris 2 cartridge; Idris appears only as its own ABI (`src/interface/Abi/Correspondence.idr`).
+  JavaScript. It has no Idris 2 cartridge; Idris appears only as its own ABI (`interface/Abi/Correspondence.idr`).
 | *adopt for teaching*: an "Idris 2 from Haskell / Agda / Lean" cartridge of false friends would sit behind each
   explanation page
 
@@ -185,7 +187,7 @@ Whether the expected/given labels mislead novices is an open question for the pe
 | borrow: its schema agrees with the `Diagnostic` record here
 
 | hyperpolymath/echidna
-| An Idris 2 prover backend, `src/rust/provers/idris2.rs` (1,315 lines). It runs `idris2 --check`, extracts goals
+| An Idris 2 prover backend, `rust/provers/idris2.rs` (1,315 lines). It runs `idris2 --check`, extracts goals
   and suggests tactics heuristically (intro, cases or induction on Nat/List/Vect, search), and has
   `training_data/proof_states_idris2.jsonl`. It has no human-facing error explanation.
 | borrow later: hole and tactic suggestions, a "next step" source for proof errors
@@ -196,8 +198,8 @@ Whether the expected/given labels mislead novices is an open question for the pe
 | borrow: name each error by what the user meets, and tie each name to its proof
 
 | hyperpolymath/wokelang
-| A Rust LSP (`tower-lsp`, `src/lsp/handlers/`) with linter codes (`src/linter/mod.rs:118`). Its parse errors are
-  published at 0:0, not at a span (`src/lsp/handlers/diagnostics.rs`).
+| A Rust LSP (`tower-lsp`, `lsp/handlers/`) with linter codes (`linter/mod.rs:118`). Its parse errors are
+  published at 0:0, not at a span (`lsp/handlers/diagnostics.rs`).
 | borrow: LSP skeleton; it also shows the cost of dropping spans
 
 | hyperpolymath/my-lang
