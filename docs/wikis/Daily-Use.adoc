@@ -42,3 +42,13 @@ idris2x -p idris2@0.8.0 -- idris2 --check src/Proof.idr
 eval "$(idris2x env)"            # exports IDRIS2_PREFIX, CHEZ, PATH, ... for this shell only
 idris2x env --json                # the same, for tools
 ----
+
+== Check an installation
+
+`idris2x verify` checks the installed checksum list and runs startup probes.
+
+== A compiled program started outside idris2x
+
+A program that `idris2 -o` built, started from a plain shell, inherits that shell's `SCHEMEHEAPDIRS`. If it points at another
+Chez Scheme's boot files, the program fails to start. Run it with `idris2x exec -- ./build/exec/<name>` (or `idris2x run`),
+which resets the variable, or unset `SCHEMEHEAPDIRS` first.
