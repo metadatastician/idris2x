@@ -93,18 +93,22 @@ names it, so a red run does not block a merge. Its first run on GitHub passed (r
 about 17 minutes, 12 of them installing the tools, because nothing is cached. Its timeout, 40 minutes, comes from
 that run.
 
-== `factory.yml` builds the capsules, and has not run on GitHub yet
+== `vendor.yml` vendors the Tier 1 crates and runs cargo deny, and is not a required check
 
-It builds one capsule for each Tier 1 target of `src/definitions/targets.toml`, proves each one, and attests it. It signs nothing.
-The owner signs the channel offline. The steps live in `scripts/factory/` (see its README).
+`vendor.yml` runs `scripts/vendor-tier1.sh`, which vendors the crates in `Cargo.lock` and keeps only those the Tier 1
+triples in `src/definitions/targets.toml` need. The others become stubs, so `Cargo.lock` does not change. The job then
+builds and tests the launcher offline against that set, with the source replacement passed as `--config` flags, runs
+`tests/vendor_tier1_test.sh` (which includes a build that must fail with `ring` stubbed), installs `cargo-deny` 0.22.2
+and runs `cargo deny check` with `.machine_readable/compliance/rust/deny.toml`. The vendor set exists only on the
+runner. Nothing under `vendor/` and no `.cargo/config.toml` is committed (ADR 0013).
 
-* `matrix-check` fails if the matrix and `targets.toml` differ.
-* `capsule (<triple>)` builds, then installs the capsule with the Rust launcher from a throwaway-signed local channel, runs the canaries and `idris2x selftest`, and uploads the artifact `capsule-<triple>`. Linux jobs build and run the canaries in the manylinux_2_28 image, pinned by digest.
-* `attest (<triple>)` attests the tarball with `actions/attest-build-provenance`. Only this job has `id-token: write` and `attestations: write`. It is skipped on pull requests.
-* The workflow is also `workflow_call`, for the release workflow, which must grant those two permissions.
-* It has no `uses:` for checkout (plain git, as `chaos.yml`). `actions.lock` lists the attest, upload and download actions.
-* It is not in `required-contexts-allow.txt` and no ruleset requires it.
-* The `unicode_paths` canary fails on Idris 2 0.8.0 (upstream bug). `run-canaries.sh` names it in the log and does not count it.
+The build and tests use Rust 1.89.0, the `rust-version` in `Cargo.toml`. `cargo-deny` is built with 1.97.0. The
+workflow has no `uses:`, so `actions.lock` lists it with no actions.
+
+It is not in `.machine_readable/required-contexts-allow.txt` and no ruleset names it, so a red run does not block a
+merge. It has not run on GitHub yet. Its timeout, 30 minutes, is taken from local timings, more than doubled, and
+should be reset from the first run. Run locally on 2026-11-27, `cargo deny check` passes advisories, bans, licenses and sources.
+`webpki-root-certs` 1.0.12 (`CDLA-Permissive-2.0`) passes through a crate-scoped exception the owner allowed.
 
 == Deed and K9 conformance come from the canon, not from this tree
 
