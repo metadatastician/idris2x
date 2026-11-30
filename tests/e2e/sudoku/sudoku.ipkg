@@ -1,0 +1,6 @@
+-- SPDX-License-Identifier: MPL-2.0
+package sudoku
+version = 0.1.0
+sourcedir = "src"
+main = Main
+executable = sudoku

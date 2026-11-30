@@ -7,6 +7,7 @@ use crate::msg::{check_version, embedded, host, lock, Checked, Fail, Txt, R};
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::{fs, io};
 
 /// capsule.json, or null if it cannot be read.
 pub fn json(root: &Path) -> serde_json::Value {
@@ -33,16 +34,15 @@ pub fn holds(root: &Path, pinned: &Txt<Checked>) -> bool {
 }
 
 fn join(a: String, b: &str) -> String {
-    if b.is_empty() {
-        a
-    } else {
-        format!("{a}:{b}")
+    match (a.is_empty(), b.is_empty()) {
+        (true, _) => b.into(),
+        (_, true) => a,
+        _ => format!("{a}:{b}"),
     }
 }
 /// The variables the capsule runs with. Inherited library paths are kept only with `inherit`; PATH always is.
 pub fn vars(root: &Path, inherit: bool) -> Vec<(&'static str, String)> {
-    let (r, get) =
-        (root.display(), |k| std::env::var(k).ok().filter(|_| inherit).unwrap_or_default());
+    let (r, get) = (root.display(), |k| inherited(k, inherit));
     let lib = format!("{r}/bin/idris2_app");
     vec![
         ("IDRIS2X_CAPSULE", r.to_string()),
@@ -54,6 +54,47 @@ pub fn vars(root: &Path, inherit: bool) -> Vec<(&'static str, String)> {
         ("DYLD_LIBRARY_PATH", join(lib, &get("DYLD_LIBRARY_PATH"))),
         ("PATH", join(format!("{r}/bin"), &std::env::var("PATH").unwrap_or_default())),
     ]
+}
+
+fn inherited(key: &str, inherit: bool) -> String {
+    std::env::var(key).ok().filter(|_| inherit).unwrap_or_default()
+}
+
+/// Idris writes packages under its prefix and finds bundled packages through its search paths.
+pub(crate) fn package_vars(root: &Path, inherit: bool) -> R<Vec<(&'static str, String)>> {
+    let Some(version) = check_version(&lock(meta(root, "idris2"))) else {
+        return Ok(vec![]);
+    };
+    let version_dir = format!("idris2-{}", version.shown());
+    let store = root.parent().ok_or_else(|| path_error(root, "invalid capsule path"))?;
+    let packages = store.with_file_name("packages");
+    let prefix = packages.join(root.file_name().unwrap_or_default());
+    for dir in [&packages, &prefix, &prefix.join(&version_dir)] {
+        match fs::symlink_metadata(dir) {
+            Ok(m) if m.is_dir() => {}
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) => return Err(path_error(dir, e)),
+            Ok(_) => return Err(path_error(dir, "expected a directory, without a symlink")),
+        }
+    }
+    let stock = root.join(version_dir);
+    let stock_path = stock
+        .to_str()
+        .filter(|p| !p.contains(':'))
+        .ok_or_else(|| path_error(&stock, "Idris search paths need UTF-8 paths without ':'"))?;
+    let search = |key, path: &str| (key, join(inherited(key, inherit), path));
+    Ok(vec![
+        ("IDRIS2_PREFIX", prefix.display().to_string()),
+        search("IDRIS2_PACKAGE_PATH", stock_path),
+        search("IDRIS2_DATA", &format!("{stock_path}/support")),
+        search("IDRIS2_LIBS", &format!("{stock_path}/lib")),
+    ])
+}
+
+pub(crate) fn path_error(path: &Path, detail: impl ToString) -> Fail {
+    let path = host(path.display().to_string()).into();
+    let detail = host(detail.to_string()).into();
+    Fail::StoreIoPackagePath { path, detail }
 }
 /// A variable that changes what code a process loads: Idris 2 and Chez read every IDRIS2_*, DYLD_*,
 /// LD_LIBRARY_PATH, CHEZ and SCHEMEHEAPDIRS as a place to load code from, and the dynamic loader loads LD_PRELOAD and

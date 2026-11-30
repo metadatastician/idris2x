@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+= ADR 0017. A toolchain is described once, in a deed, and its lock, Guix package and other forms are projected from it
+
+Date: 2026-11-30
+
+== Status
+
+*Proposed.* This is a design for the owner to accept, amend or reject. Nothing is built. The open choices are listed in
+the last section, each with a recommendation.
+
+The owner's direction, as decision D7 of `docs/recon/IDRIS2X-RECON-2026-11-30.adoc`, relayed through the hub in the
+owner's own words: "we discussed using .deed before with nickel to generate either and others from the rich data format
+of .deed to accommodate mac and other use cases."
+
+*Grammar checked (2026-11-30).* The hub read `deed.abnf` (DEED grammar v2.0.0) in `metadatastician/standards` at
+`b598ae8`; the file is byte-identical at the canon pin `15807bf`. This session could not attach `standards` itself. The
+facts that bind this design:
+
+* The document head is a *closed* set: `estate-deed`, `repo-deed`, `estate-atlas-deed`, `praxis-deed`,
+  `contractile-deed`, `descriptile-deed`. The head must match the file name.
+* Descriptile names are a *closed*, case-sensitive list: META, STATE, ECOSYSTEM, AGENTIC, NEUROSYM, PLAYBOOK, CLADE,
+  INTENT, MUST, TRUST, ADJUST, DUST, BUST. A `TOOLCHAIN.deed` matches none of them, so it is *not legal today*. Adding
+  it is a standards grammar change (a new minor version), not something idris2x can do alone.
+* Inside any document a clause is `( symbol *(field / clause) )`, so a `(toolchain …)` clause with nested clauses is
+  legal in any existing kind. Fields are `:keyword value`. Values are strings, symbols, integers, `#t`/`#f`, `#u5`,
+  `#u8` and `#uuid` literals (v5 and v8 only), quoted forms and lists. There is no hash literal, so a sha256 is a
+  string. `:schema-version` appears exactly once per document.
+
+`metadatastician/kyx` was read at `8921ec9`.
+
+== Context
+
+The question was: what is the canonical source of Idris 2 for the estate, idris2x or Guix (BEYOND-REPO,
+ESTATE-INTEGRATION)? Today one fact, "this project uses Idris 2 v0.8.0 with Chez 10.4.1", is written down in several
+places that can drift apart:
+
+* `idris2x.toml` (what a human asks for) and `idris2x.lock` (version, channel, and a digest and URLs per target;
+  I-JSON in JCS form once #30 lands, by the owner's ruling of 2026-11-30);
+* the channel manifest `v1.json` (signed; every target's capsule digest, size, glibc floor and provenance);
+* the factory's source pins (Chez tarball sha256, Idris 2 tag and commit), repeated in `chaos.yml`, `factory.yml`,
+  `creusot.yml` and `targets.toml`;
+* a Guix package, if one is written, which needs the same sources in its own hash form (nix-base32, and a recursive
+  hash for a git checkout);
+* for macOS, whatever a Mac user installs from (the capsule today; possibly a Homebrew formula or a codesigned bundle);
+* PROOF-POLICY §6's deviation record, which repeats the version and digest in prose.
+
+Two estate facts shape the answer:
+
+* *The deed is the rich source of truth.* This repo already builds a file from its deed. The arrival pack's reader,
+  `.machine_readable/arrival-pack/extract.sh`, reads named fields of `idris2x_chora.deed` one at a time through
+  `scripts/deed-field.sh`, writes them as one JSON document, and `arrival-pack.ncl` renders `CLAUDE.md` from it.
+  That is the pattern deed → reader → Nickel → generated file, with a drift check.
+* *Projection belongs to kyX* (owner ruling D313). kyX is the estate's projection compiler, written in AffineScript
+  and compiled to a Bun module. Today it has one front end, A2ML → deed, and no back end that projects a deed into other
+  formats.
+
+== Decision (proposed)
+
+. *Two `(toolchain …)` clauses, in deed kinds that exist today. No new document kind.*
+.. *The factory's clause,* in `idris2x_chora.deed`. What this repository builds is part of what it is:
++
+----
+(toolchain
+  (source :name "chez-scheme" :version "10.4.1"
+          :url "https://github.com/cisco/ChezScheme/releases/download/v10.4.1/csv10.4.1.tar.gz"
+          :sha256 "2e74952db7bc177f0c3602e2217a341ba677d733eec4cd7726418c3a4e1ef308")
+  (source :name "idris2" :version "0.8.0" :tag "v0.8.0"
+          :commit "15a3e4e70843f7a34100f6470c04b791330788df"
+          :tarball-sha256 "<sha256 of idris2-0.8.0.tgz, as idris-lang.org publishes it>")
+  (target :triple "x86_64-unknown-linux-gnu" :machine "ta6le" :min-glibc "2.28" :builder "manylinux_2_28")
+  ...)                                  ; sketch: one (target …) per Tier 1 triple
+----
++
+The source pins now repeated in `chaos.yml`, `factory.yml`, `creusot.yml` and `targets.toml` become projections of
+this clause. They are checked against it, not typed by hand.
+.. *A consumer's clause,* in the consumer's own `<repo>_chora.deed`: what it needs, for example
+`(toolchain (use :name "idris2" :version "0.8.0" :via "idris2x"))`. That replaces `idris2x.toml` as the thing a
+person edits; `idris2x.toml` becomes its projection.
++
+The *release's* facts stay where they are signed today: `v1.json` and its signature. A release gets no second signed
+document. Capsule digests, sizes and glibc floors are read from the verified manifest, as `pin` already does.
+. *Projections are generated, never hand-written.* A projection is a pure function from the deed clause, plus the
+  verified manifest where release facts are needed, to one file. It is checked by a drift test like the arrival pack's:
+  regenerate, then byte-compare. The first projections:
+** the consumer's `idris2x.toml`, and its `idris2x.lock`. The lock projection must equal what `idris2x pin` writes, byte
+   for byte. *Prerequisite:* #30, which makes `pin` write I-JSON in JCS form (owner ruling 2026-11-30). Before #30,
+   `pin` writes indented JSON (`format!("{new:#}\n")` in `src/pin.rs`), so the projection targets JCS and its drift
+   check is enabled only after #30.
+** a *Guix package definition*, built from the factory clause's sources (zero-fork). Guix becomes a consumer of the deed,
+   not a rival source.
+** the PROOF-POLICY §6 *deviation record*, filled in from the consumer's clause and its lock.
+** the factory's workflow pins, `targets.toml` included.
+** later, a *macOS* form (open choice 4) and a *proof-lane container* for prover-images.
+. *The engine, now and later.* Projections are written as Nickel contracts and templates over one JSON document
+  read from the deed, as the arrival pack does. *Reader gap:* `scripts/deed-field.sh` emits no JSON, and its path
+  lookup finds only the first child clause of a name, so the repeated `(source …)` and `(target …)` clauses cannot
+  be read with it today. Building this ADR therefore includes a reader that emits every child clause of
+  `(toolchain …)` as a JSON array, in deed order: either a new `deed-field.sh` mode (one clause per line, indexed) or
+  a toolchain extractor beside `extract.sh` that walks the `--clause` token stream. It stays a reader that authors
+  nothing. The Nickel contracts are also the schema of the clauses' data, so a malformed clause fails at the
+  contract, with its path. When kyX gains deed back ends, the same Nickel programs become its specification: kyX
+  either runs them, or is checked against their output byte for byte. That honours D313 without waiting for kyX.
+. *This ADR changes nothing in the launcher.* It reads `idris2x.lock` and capsule bytes, as now. The JCS lock is a
+  separate, owner-ruled launcher change (#30), on which the lock projection depends. ADR 0008 is unchanged: the
+  executor reads no deed and no channel.
+
+== Consequences
+
+=== Positive
+* The fact "Idris 2 v0.8.0 with Chez 10.4.1, these sources and these digests" is written once per role: the factory
+  clause for what is built, and the signed manifest for what was released. The lock, the Guix package, the §6 record and
+  the workflow pins can no longer disagree, because none of them is typed by hand.
+* "idris2x or Guix" stops being a choice of source. Both are projections of one description (equivalence as identity,
+  doctrine 13).
+* Nothing new for the grammar or for release signing. It works with DEED v2.0.0 as it stands.
+
+=== Negative
+* The clause's shape is idris2x's, not an estate standard, until standards adopts it (see the upstream notes).
+* Guix needs hashes the clause must carry. The nix-base32 hash of a tarball can be derived from its sha256, but the
+  recursive hash of a git checkout cannot be derived from a commit id. So the Guix projection builds from source
+  tarballs (open choice 3), or the factory computes that hash.
+* Two engines for a while: Nickel now, kyX later. The byte-compare keeps them honest, but it is extra work.
+
+== Alternatives considered
+
+* *A `TOOLCHAIN.deed` descriptile*, a document of its own for a toolchain, possibly attached to each release.
+  *Labelled alternative, not the default:* it needs a standards grammar change (a new descriptile name in a new minor
+  version of the grammar) before any repository may write one. Worth proposing upstream if a second toolchain (Agda,
+  Lean, Rocq) wants the same shape. Until then the clauses above carry the same data in kinds that already exist.
+* *A `<stem>_praxis.deed`* for the release description. It is legal by file name, but a praxis deed describes practice,
+  not a product, so the fit is poor. Not recommended.
+* *A second signed document per release*, as the first draft of this ADR proposed. It is dropped: the signed manifest
+  already carries the release's facts, and a second signature doubles the ceremony for no new information.
+
+== Open choices (for the owner, through the hub)
+
+. *Clause placement.*
+** (a) *Recommended, most elegant:* the two clauses above, the factory clause in `idris2x_chora.deed` and a consumer
+   clause in each consumer's deed.
+** (b) The factory clause only, with consumers keeping a hand-written `idris2x.toml`.
+** (c) Propose the `TOOLCHAIN` descriptile upstream and wait for it.
+. *Clause vocabulary.* The field names in the sketch (`:sha256`, `:tarball-sha256`, `:min-glibc`, `:via`, …) are
+  idris2x's proposal. Should they go to standards as a mapping spec now, or after a second toolchain uses them?
+  *Recommended:* after, so that the first use shapes them.
+. *The Guix projection.*
+** (a) *Recommended:* build from source tarballs (Chez's release tarball, and Idris 2's `idris2-0.8.0.tgz` with its
+   published sha256), so every hash derives from what the clause already holds.
+** (b) Build from the git commit, with the factory computing the recursive hash.
+** (c) Wrap the prebuilt capsule as a binary Guix package. That is the least Guix-like option and goes against Guix's
+   build-from-source habit.
+. *What "macOS" means here.*
+** (a) The capsule as now, plus codesigning or notarisation recorded in the factory clause.
+** (b) A Homebrew formula projected from the clause.
+** (c) A mise or aqua registry entry for the launcher (BEYOND-REPO).
++
+*Recommended:* (a) first, because consumers already use it, and (c) next, because it is cheap and independently governed.
+. *The engine path.* Nickel now, with kyX later as the checked executor (recommended, above), *or* wait for kyX deed back
+  ends and build nothing in Nickel. Waiting blocks the Guix and §6 projections on kyX's roadmap.
+. *Where the Nickel programs live.* In idris2x, as the first user; upstream once a second toolchain reuses the shape.
+
+== Upstream notes (for the owner's tracking list)
+
+* `metadatastician/standards`: a mapping spec for the `(toolchain …)` clause vocabulary once a second toolchain uses
+  it; optionally a `TOOLCHAIN` descriptile name in a later grammar version; and a PROOF-POLICY §6 amendment naming
+  "a toolchain clause projected to an idris2x lock or a Guix package" as a sanctioned installation route.
+* `metadatastician/kyx`: a deed back end interface, whose first back ends are the Nickel programs written here. They
+  are compared byte for byte until kyX runs them.
+* guix-channel: receives the generated package definition. It is not maintained by hand.
+* prover-images: reads a consumer clause and its lock to choose capsules for proof-lane images.

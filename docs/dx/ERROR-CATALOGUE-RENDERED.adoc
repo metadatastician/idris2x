@@ -1561,7 +1561,7 @@ idris2x: <ESC>[1;31merror[E-HASH-MISMATCH]<ESC>[0m: bundle /media/usb/capsule.ta
 ----
 idris2x: E-HASH-MISMATCH (exit 11)
 
-An installed capsule no longer matches its own checksums.
+An installed capsule no longer matches the expected files.
 
     capsule      sha256:0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21
     store-entry  /home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21
@@ -1571,12 +1571,13 @@ The capsule was left in place so that you can inspect it.
 Files in the store changed after installation: by hand, by another tool, or
 through disk corruption. The store is meant to be read-only.
 
-Remove this capsule and install it again:
+Keep the current directory in a backup, then reinstall the capsule:
 
-    rm -rf /home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21 && idris2x install --locked
+    mv -- /home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21 "$(mktemp -d -- /home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21.backup.XXXXXXXX)" && idris2x install --locked
 
-Programs compiled with this capsule keep working once it is reinstalled, because
-the store path stays the same.
+The backup beside the original directory preserves local packages. Reinstall
+those packages from source. Offline, use idris2x install --locked --from with
+your archive.
 
 More: idris2x explain E-HASH-MISMATCH
 https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-HASH-MISMATCH.adoc
@@ -1587,7 +1588,7 @@ https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-HASH-MISMAT
 ----
 <ESC>[36m-- E-HASH-MISMATCH (exit 11) ------------------------------------------- idris2x<ESC>[0m
 
-An installed capsule no longer matches its own checksums.
+An installed capsule no longer matches the expected files.
 
     capsule      sha256:0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21
     store-entry  /home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21
@@ -1597,12 +1598,13 @@ The capsule was left in place so that you can inspect it.
 Files in the store changed after installation: by hand, by another tool, or
 through disk corruption. The store is meant to be read-only.
 
-Remove this capsule and install it again:
+Keep the current directory in a backup, then reinstall the capsule:
 
-    <ESC>[1mrm -rf /home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21 && idris2x install --locked<ESC>[0m
+    <ESC>[1mmv -- /home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21 "$(mktemp -d -- /home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21.backup.XXXXXXXX)" && idris2x install --locked<ESC>[0m
 
-Programs compiled with this capsule keep working once it is reinstalled, because
-the store path stays the same.
+The backup beside the original directory preserves local packages. Reinstall
+those packages from source. Offline, use idris2x install --locked --from with
+your archive.
 
 More: idris2x explain E-HASH-MISMATCH
 https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-HASH-MISMATCH.adoc
@@ -1616,8 +1618,8 @@ idris2x: error[E-HASH-MISMATCH]: an installed capsule was modified after install
     store-entry: /home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21
   state: The capsule was left in place so that you can inspect it.
   why: Files in the store changed after installation: by hand, by another tool, or through disk corruption. The store is meant to be read-only.
-  fix: rm -rf /home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21 && idris2x install --locked
-  note: Programs compiled with this capsule keep working once it is reinstalled, because the store path stays the same.
+  fix: mv -- /home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21 "$(mktemp -d -- /home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21.backup.XXXXXXXX)" && idris2x install --locked
+  note: The backup beside the original directory preserves local packages. Reinstall those packages from source. Offline, use idris2x install --locked --from with your archive.
   see: idris2x explain E-HASH-MISMATCH
   see: https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-HASH-MISMATCH.adoc
 ----
@@ -1630,8 +1632,8 @@ idris2x: <ESC>[1;31merror[E-HASH-MISMATCH]<ESC>[0m: an installed capsule was mod
     store-entry: /home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21
   <ESC>[1mstate<ESC>[0m: The capsule was left in place so that you can inspect it.
   <ESC>[1mwhy<ESC>[0m: Files in the store changed after installation: by hand, by another tool, or through disk corruption. The store is meant to be read-only.
-  <ESC>[1mfix<ESC>[0m: <ESC>[1mrm -rf /home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21 && idris2x install --locked<ESC>[0m
-  <ESC>[1mnote<ESC>[0m: Programs compiled with this capsule keep working once it is reinstalled, because the store path stays the same.
+  <ESC>[1mfix<ESC>[0m: <ESC>[1mmv -- /home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21 "$(mktemp -d -- /home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21.backup.XXXXXXXX)" && idris2x install --locked<ESC>[0m
+  <ESC>[1mnote<ESC>[0m: The backup beside the original directory preserves local packages. Reinstall those packages from source. Offline, use idris2x install --locked --from with your archive.
   <ESC>[1msee<ESC>[0m: idris2x explain E-HASH-MISMATCH
   <ESC>[1msee<ESC>[0m: https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-HASH-MISMATCH.adoc
 ----
@@ -1639,7 +1641,7 @@ idris2x: <ESC>[1;31merror[E-HASH-MISMATCH]<ESC>[0m: an installed capsule was mod
 .--json (both styles)
 [source,text]
 ----
-{"schema":1,"tool":"idris2x","level":"error","id":"E-HASH-MISMATCH","case":"store-modified","exit":11,"title":"capsule bytes do not match the lock","summary":"an installed capsule was modified after installation","context":{"digest":"sha256:0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21","dir":"/home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21"},"state":"The capsule was left in place so that you can inspect it.","why":"Files in the store changed after installation: by hand, by another tool, or through disk corruption. The store is meant to be read-only.","fix":{"command":"rm -rf /home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21 && idris2x install --locked","note":"Programs compiled with this capsule keep working once it is reinstalled, because the store path stays the same.","auto":"none"},"explain":"idris2x explain E-HASH-MISMATCH","docs":"https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-HASH-MISMATCH.adoc"}
+{"schema":1,"tool":"idris2x","level":"error","id":"E-HASH-MISMATCH","case":"store-modified","exit":11,"title":"capsule bytes do not match the lock","summary":"an installed capsule was modified after installation","context":{"digest":"sha256:0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21","dir":"/home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21"},"state":"The capsule was left in place so that you can inspect it.","why":"Files in the store changed after installation: by hand, by another tool, or through disk corruption. The store is meant to be read-only.","fix":{"command":"mv -- /home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21 \"$(mktemp -d -- /home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21.backup.XXXXXXXX)\" && idris2x install --locked","note":"The backup beside the original directory preserves local packages. Reinstall those packages from source. Offline, use idris2x install --locked --from with your archive.","auto":"none"},"explain":"idris2x explain E-HASH-MISMATCH","docs":"https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-HASH-MISMATCH.adoc"}
 ----
 
 == E-SIG-INVALID
@@ -4770,6 +4772,82 @@ idris2x: <ESC>[1;31merror[E-CHANNEL-EXPIRED]<ESC>[0m: the channel manifest has e
 
 == E-STORE-IO
 
+=== E-STORE-IO, case `package-path`
+
+.Style A, plain (not a terminal, NO_COLOR set, or TERM=dumb)
+[source,text]
+----
+idris2x: E-STORE-IO (exit 24)
+
+I could not set up the path for Idris packages.
+
+    path    /home/ada/.cache/idris2x/packages
+    reason  expected a real directory
+
+The compiler did not start.
+
+Idris needs a usable package prefix and search path for this capsule.
+
+Use a writable cache whose package directories are real directories. Choose a
+path without a colon, which Idris treats as a separator.
+
+More: idris2x explain E-STORE-IO
+https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-STORE-IO.adoc
+----
+
+.Style A, interactive terminal
+[source,text]
+----
+<ESC>[36m-- E-STORE-IO (exit 24) ------------------------------------------------ idris2x<ESC>[0m
+
+I could not set up the path for Idris packages.
+
+    path    /home/ada/.cache/idris2x/packages
+    reason  expected a real directory
+
+The compiler did not start.
+
+Idris needs a usable package prefix and search path for this capsule.
+
+Use a writable cache whose package directories are real directories. Choose a
+path without a colon, which Idris treats as a separator.
+
+More: idris2x explain E-STORE-IO
+https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-STORE-IO.adoc
+----
+
+.Style B, plain (not a terminal, NO_COLOR set, or TERM=dumb)
+[source,text]
+----
+idris2x: error[E-STORE-IO]: the compiler package path cannot be used
+    path: /home/ada/.cache/idris2x/packages
+    reason: expected a real directory
+  state: The compiler did not start.
+  why: Idris needs a usable package prefix and search path for this capsule.
+  fix: Use a writable cache whose package directories are real directories. Choose a path without a colon, which Idris treats as a separator.
+  see: idris2x explain E-STORE-IO
+  see: https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-STORE-IO.adoc
+----
+
+.Style B, interactive terminal
+[source,text]
+----
+idris2x: <ESC>[1;31merror[E-STORE-IO]<ESC>[0m: the compiler package path cannot be used
+    path: /home/ada/.cache/idris2x/packages
+    reason: expected a real directory
+  <ESC>[1mstate<ESC>[0m: The compiler did not start.
+  <ESC>[1mwhy<ESC>[0m: Idris needs a usable package prefix and search path for this capsule.
+  <ESC>[1mfix<ESC>[0m: Use a writable cache whose package directories are real directories. Choose a path without a colon, which Idris treats as a separator.
+  <ESC>[1msee<ESC>[0m: idris2x explain E-STORE-IO
+  <ESC>[1msee<ESC>[0m: https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-STORE-IO.adoc
+----
+
+.--json (both styles)
+[source,text]
+----
+{"schema":1,"tool":"idris2x","level":"error","id":"E-STORE-IO","case":"package-path","exit":24,"title":"the store could not be written","summary":"the compiler package path cannot be used","context":{"path":"/home/ada/.cache/idris2x/packages","detail":"expected a real directory"},"state":"The compiler did not start.","why":"Idris needs a usable package prefix and search path for this capsule.","fix":{"command":"","note":"Use a writable cache whose package directories are real directories. Choose a path without a colon, which Idris treats as a separator.","auto":"none"},"explain":"idris2x explain E-STORE-IO","docs":"https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-STORE-IO.adoc"}
+----
+
 === E-STORE-IO, case `cannot-create`
 
 .Style A, plain (not a terminal, NO_COLOR set, or TERM=dumb)
@@ -5436,7 +5514,7 @@ command, with the value in single quotes; its hidden characters are written as `
 ----
 idris2x: E-HASH-MISMATCH (exit 11)
 
-An installed capsule no longer matches its own checksums.
+An installed capsule no longer matches the expected files.
 
     capsule      sha256:0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21
     store-entry  /home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21?[2J????????????????'x\y
@@ -5446,12 +5524,13 @@ The capsule was left in place so that you can inspect it.
 Files in the store changed after installation: by hand, by another tool, or
 through disk corruption. The store is meant to be read-only.
 
-Remove this capsule and install it again:
+Keep the current directory in a backup, then reinstall the capsule:
 
     (not shown: a value in it holds a hidden character; IDRIS2X_JSON=1 writes the exact command)
 
-Programs compiled with this capsule keep working once it is reinstalled, because
-the store path stays the same.
+The backup beside the original directory preserves local packages. Reinstall
+those packages from source. Offline, use idris2x install --locked --from with
+your archive.
 
 More: idris2x explain E-HASH-MISMATCH
 https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-HASH-MISMATCH.adoc
@@ -5462,7 +5541,7 @@ https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-HASH-MISMAT
 ----
 <ESC>[36m-- E-HASH-MISMATCH (exit 11) ------------------------------------------- idris2x<ESC>[0m
 
-An installed capsule no longer matches its own checksums.
+An installed capsule no longer matches the expected files.
 
     capsule      sha256:0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21
     store-entry  /home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21?[2J????????????????'x\y
@@ -5472,12 +5551,13 @@ The capsule was left in place so that you can inspect it.
 Files in the store changed after installation: by hand, by another tool, or
 through disk corruption. The store is meant to be read-only.
 
-Remove this capsule and install it again:
+Keep the current directory in a backup, then reinstall the capsule:
 
     (not shown: a value in it holds a hidden character; IDRIS2X_JSON=1 writes the exact command)
 
-Programs compiled with this capsule keep working once it is reinstalled, because
-the store path stays the same.
+The backup beside the original directory preserves local packages. Reinstall
+those packages from source. Offline, use idris2x install --locked --from with
+your archive.
 
 More: idris2x explain E-HASH-MISMATCH
 https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-HASH-MISMATCH.adoc
@@ -5492,7 +5572,7 @@ idris2x: error[E-HASH-MISMATCH]: an installed capsule was modified after install
   state: The capsule was left in place so that you can inspect it.
   why: Files in the store changed after installation: by hand, by another tool, or through disk corruption. The store is meant to be read-only.
   fix: (not shown: a value in it holds a hidden character; IDRIS2X_JSON=1 writes the exact command)
-  note: Programs compiled with this capsule keep working once it is reinstalled, because the store path stays the same.
+  note: The backup beside the original directory preserves local packages. Reinstall those packages from source. Offline, use idris2x install --locked --from with your archive.
   see: idris2x explain E-HASH-MISMATCH
   see: https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-HASH-MISMATCH.adoc
 ----
@@ -5506,7 +5586,7 @@ idris2x: <ESC>[1;31merror[E-HASH-MISMATCH]<ESC>[0m: an installed capsule was mod
   <ESC>[1mstate<ESC>[0m: The capsule was left in place so that you can inspect it.
   <ESC>[1mwhy<ESC>[0m: Files in the store changed after installation: by hand, by another tool, or through disk corruption. The store is meant to be read-only.
   <ESC>[1mfix<ESC>[0m: (not shown: a value in it holds a hidden character; IDRIS2X_JSON=1 writes the exact command)
-  <ESC>[1mnote<ESC>[0m: Programs compiled with this capsule keep working once it is reinstalled, because the store path stays the same.
+  <ESC>[1mnote<ESC>[0m: The backup beside the original directory preserves local packages. Reinstall those packages from source. Offline, use idris2x install --locked --from with your archive.
   <ESC>[1msee<ESC>[0m: idris2x explain E-HASH-MISMATCH
   <ESC>[1msee<ESC>[0m: https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-HASH-MISMATCH.adoc
 ----
@@ -5514,5 +5594,5 @@ idris2x: <ESC>[1;31merror[E-HASH-MISMATCH]<ESC>[0m: an installed capsule was mod
 .--json (both styles)
 [source,text]
 ----
-{"schema":1,"tool":"idris2x","level":"error","id":"E-HASH-MISMATCH","case":"store-modified","exit":11,"title":"capsule bytes do not match the lock","summary":"an installed capsule was modified after installation","context":{"digest":"sha256:0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21","dir":"/home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21\u001b[2J\r\u0007\u007f\u009b\u00a0\u00ad\u200b\u202e\u2060\u2066\ufeff\u061c\u180e\u2063\ufff9\udb40\udc41'x\\y"},"state":"The capsule was left in place so that you can inspect it.","why":"Files in the store changed after installation: by hand, by another tool, or through disk corruption. The store is meant to be read-only.","fix":{"command":"rm -rf '/home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21\u001b[2J\r\u0007\u007f\u009b\u00a0\u00ad\u200b\u202e\u2060\u2066\ufeff\u061c\u180e\u2063\ufff9\udb40\udc41'\\''x\\y' && idris2x install --locked","note":"Programs compiled with this capsule keep working once it is reinstalled, because the store path stays the same.","auto":"none"},"explain":"idris2x explain E-HASH-MISMATCH","docs":"https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-HASH-MISMATCH.adoc"}
+{"schema":1,"tool":"idris2x","level":"error","id":"E-HASH-MISMATCH","case":"store-modified","exit":11,"title":"capsule bytes do not match the lock","summary":"an installed capsule was modified after installation","context":{"digest":"sha256:0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21","dir":"/home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21\u001b[2J\r\u0007\u007f\u009b\u00a0\u00ad\u200b\u202e\u2060\u2066\ufeff\u061c\u180e\u2063\ufff9\udb40\udc41'x\\y"},"state":"The capsule was left in place so that you can inspect it.","why":"Files in the store changed after installation: by hand, by another tool, or through disk corruption. The store is meant to be read-only.","fix":{"command":"mv -- '/home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21\u001b[2J\r\u0007\u007f\u009b\u00a0\u00ad\u200b\u202e\u2060\u2066\ufeff\u061c\u180e\u2063\ufff9\udb40\udc41'\\''x\\y' \"$(mktemp -d -- '/home/ada/.cache/idris2x/store/sha256-0d7a4c1e9b52f6a83c07d1e45b9a2f6c8e13d7b0a5942c6f1e8d3b7a094c5e21\u001b[2J\r\u0007\u007f\u009b\u00a0\u00ad\u200b\u202e\u2060\u2066\ufeff\u061c\u180e\u2063\ufff9\udb40\udc41'\\''x\\y'.backup.XXXXXXXX)\" && idris2x install --locked","note":"The backup beside the original directory preserves local packages. Reinstall those packages from source. Offline, use idris2x install --locked --from with your archive.","auto":"none"},"explain":"idris2x explain E-HASH-MISMATCH","docs":"https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-HASH-MISMATCH.adoc"}
 ----

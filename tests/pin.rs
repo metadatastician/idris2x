@@ -170,6 +170,14 @@ fn pin_writes_a_lock_that_the_executor_reads_and_pins_again_offline() {
         stderr(&o)
     );
     let lock = c.lock();
+    // The lock is I-JSON in JCS form (owner ruling 2026-11-30): compact, keys sorted, one final newline, nothing else.
+    let raw = fs::read_to_string(c.t.p("idris2x.lock")).unwrap();
+    assert_eq!(raw, format!("{lock}\n"), "pin writes the canonical bytes");
+    assert!(!raw.trim_end_matches('\n').contains('\n'), "one line");
+    // tests/lock_jcs_test.sh checks these bytes with the estate's ijson-jcs checker.
+    if let Some(out) = std::env::var_os("IDRIS2X_TEST_LOCK_OUT") {
+        fs::write(out, &raw).unwrap();
+    }
     assert_eq!(lock["schema"], 1);
     assert_eq!(
         lock["toolchain"],
@@ -194,6 +202,17 @@ fn pin_writes_a_lock_that_the_executor_reads_and_pins_again_offline() {
         "not-installed",
         10,
     );
+    // An indented lock, as launchers before the JCS ruling wrote it, is still read the same way.
+    let indented = format!("{lock:#}\n");
+    fs::write(c.t.p("idris2x.lock"), &indented).unwrap();
+    failed(
+        &c.t,
+        &run(&c.t, &["verify"], &[]),
+        "E-PIN-NOT-FOUND",
+        "not-installed",
+        10,
+    );
+    fs::write(c.t.p("idris2x.lock"), &raw).unwrap();
     assert_eq!(
         c.kept(),
         1,

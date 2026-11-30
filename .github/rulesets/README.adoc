@@ -71,6 +71,12 @@ gh api --method POST \
   --input .github/rulesets/Chaos-Gate.json
 ----
 
+`Required-Checks.json`:: This repository's own ruleset, written for the owner to apply; nothing applies it for them. It requires, from GitHub Actions on the default branch and with the branch up to date, the eight check runs below. Each name is the exact check-run name (the job name, not the workflow name) seen on recent pull request runs, and each maps to its workflow in `.machine_readable/required-contexts-allow.txt`, which `scripts/check-required-contexts.sh` verifies produces it on every pull request. `chaos` is also in `Chaos-Gate.json`; the two rulesets agree, so apply either or both.
++
+`chaos`, `Rust standalone tools and workspace gate` (workflow "Rust CI"), `estate-rules`, `mint-gates`, `scan / gitleaks`, `scan / rust-secrets`, `scan / shell-secrets` (workflow "Secret Scanner"), `creusot`.
++
+The three `scan` jobs stand for "secret scan"; drop two if you want only the headline `scan / gitleaks`. A required check that never reports blocks a merge, so a workflow that gains a path filter, or a job that is renamed, strands pull requests until this file and the ruleset are changed together.
+
 [NOTE]
 ====
 Files here are named to match the *live ruleset name*, which is not always the

@@ -8,8 +8,9 @@ Phase 0 complete (2026-11-16): design pinned in ADRs 0004–0011 and tested on r
 Phase 1 in progress (2026-11-27): the Rust launcher was built in four milestones, and all four are merged
 (milestone 4, pin, channel trust and the exec map, in #9), built and tested with `cargo test`. The chaos suite now
 drives the Rust launcher too (128 of 128 on each launcher, both styles, 2026-11-27, run by hand through
-`scripts/proto/chaos-gate.sh`). The CI job `.github/workflows/chaos.yml` runs the same four runs on GitHub. Its
-first run failed one check, because the suite passed the job's `IDRIS2_PREFIX` on to its drills. With that fixed,
+`scripts/proto/chaos-gate.sh`). The CI job `.github/workflows/chaos.yml` ran the same four runs on GitHub; since
+ADR 0016 (2026-11-30) it runs the Rust launcher only, in both styles. Its first run failed one check, because the
+suite passed the job's `IDRIS2_PREFIX` on to its drills. With that fixed,
 it passed on 2026-11-27 (run 45932797650 at 5f53e0c: four runs of 128 passed, 0 failed, in 16 minutes). It is not
 yet a required check. It runs on every pull request, and `.github/rulesets/Chaos-Gate.json` makes it one once the
 owner applies that ruleset; until then a red run does not block a merge.
@@ -42,7 +43,8 @@ Windows Tier 2 and the bounded maintenance agent stay in Phase 3 as tracked foll
 * [x] Fact-check the plan against primary sources; record ADRs
 
 === Phase 1 — MVP (Rust launcher + factory)
-* [x] Rust launcher: resolve, fetch, verify, store, exec, doctor, selftest, gc, lockfile (< 2,000 lines of our own code; the cap was 1,000 until the owner raised it on 2026-11-26). All four milestones merged, 2026-11-27; not released.
+* [x] Rust launcher: resolve, fetch, verify, store, exec, doctor, selftest, gc, lockfile (< 2,000 lines of our own code; the cap was 1,000 until the owner raised it on 2026-11-26, and since
+  2026-11-30 it is a complexity budget, ADR 0015). All four milestones merged, 2026-11-27; not released.
 * [ ] Chaos suite as the launcher's CI gate (the job passes on GitHub and runs on every PR; it gates once the owner has
   applied `.github/rulesets/Chaos-Gate.json`, which has not happened yet)
 * [ ] Factory CI for idris2@0.8.0 × four Tier 1 targets (manylinux_2_28, native macOS), signed channel
@@ -62,14 +64,14 @@ Windows Tier 2 and the bounded maintenance agent stay in Phase 3 as tracked foll
 ** `gc` keeps every name it did not write and says nothing about it (I3). It should list them.
 ** The refusal of an https mirror that redirects to plain http rests on the transport library's `https_only` and has
    no test of its own.
-** The prototype lacks seven checks the Rust `pin` has (`seen-version-unknown`, `pin-held`, `channel-changed`,
+** Closed 2026-11-30 by ADR 0016 (the prototype is retired as an oracle, not ported forward): the prototype lacks seven checks the Rust `pin` has (`seen-version-unknown`, `pin-held`, `channel-changed`,
    `other-version`, `needs-newer-launcher`, `malformed-manifest`, `bad-toml`), so the chaos suite cannot compare the
    two launchers on them.
 ** `E-PIN-DRIFT/channel-changed` was the agent's design call, not the owner's: when `idris2x.toml` changes channel
    while `pin` waits its turn, `pin` stops with a typed error instead of starting again on the new channel.
 ** `pin` keeps the verified manifest before it writes the lock, so a failed lock write leaves a checked copy that an
    offline `pin` checks again. Also the agent's call, for the owner to confirm or reverse.
-** Prototype parity for the two Phase 1 holes: the prototype's `exec` takes no capsule lock, and it accepts a cache
+** Closed 2026-11-30 by ADR 0016, as above: prototype parity for the two Phase 1 holes: the prototype's `exec` takes no capsule lock, and it accepts a cache
    path with a control or hidden character. The chaos suite does not test either.
 ** `exec` waits for its shared capsule lock with no time limit, so it waits as long as an install or `gc` holds the
    capsule.
@@ -81,7 +83,7 @@ Windows Tier 2 and the bounded maintenance agent stay in Phase 3 as tracked foll
 
 == Next actions
 
-. Owner: apply rulesets, enable Discussions and immutable releases, create the wiki's first page, register at bestpractices.dev.
+. Owner: apply rulesets, enable immutable releases, create the wiki's first page, register at bestpractices.dev.
 . Owner: apply `.github/rulesets/Chaos-Gate.json`, so that the chaos job gates every PR.
-. Watch the first `vendor.yml` run on GitHub (`CDLA-Permissive-2.0` is allowed for `webpki-root-certs` alone, owner ruling 2026-11-27) and set its timeout from it (ADR 0013).
+. `vendor.yml` has run on GitHub (`CDLA-Permissive-2.0` is allowed for `webpki-root-certs` alone, owner ruling 2026-11-27): the job takes 3 min 51 s to 4 min 44 s, and its timeout stays at 30 minutes until the owner chooses a tighter one (ADR 0013).
 . Phase 2: a signed vendor tarball per release. Windows vendoring when its launcher is built.

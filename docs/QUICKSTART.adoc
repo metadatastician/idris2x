@@ -1,26 +1,94 @@
 // SPDX-License-Identifier: CC-BY-SA-4.0
 // Copyright (c) Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
-= Quickstart
-:toc: preamble
+= Draw your first square
 
-Get up and running in 60 seconds.
+This exercise runs an editable Idris program in the terminal. Use Ubuntu 24.04
+x86-64 for the tested private preview. Get the archive from the maintainer who
+invited you. The public launcher and capsule release is pending.
 
-== Prerequisites
+== Draw
 
-* Git 2.40+
-* just (command runner)
-* Your language toolchain (see Justfile for details)
-
-== From Template (New Project)
+Check that `sha256sum first-square-linux-x86_64.tar.gz` matches the checksum
+your maintainer gave you. Open a terminal in the folder where you saved the
+archive and run:
 
 [source,bash]
 ----
-git clone https://github.com/metadatastician/idris2x my-project
-cd my-project
-rm -rf .git && git init -b main
-just repo-init       # interactive placeholder replacement
+tar --keep-old-files -xzf first-square-linux-x86_64.tar.gz && cd first-square && ./draw
 ----
 
-== Project Structure
+To run it again, open the existing `first-square` folder and type `./draw`.
+Extract another archive in a fresh directory so your edits stay safe.
 
-See README.adoc in the root for the Dual-Track architecture summary.
+You should see:
+
+[source,text]
+----
+###
+###
+###
+Type a size from 1 to 9 to redraw. Press Enter on an empty line to finish.
+----
+
+Type `5` and press Enter. Count the rows and columns. Now type `large` and press
+Enter. Follow the suggestion on the screen. The same session accepts your next
+size. Press Enter on an empty line to finish.
+
+== Change the drawing
+
+Open `Square.idr` in a text editor. Change `ink = '#'` to `ink = '*'`, keeping
+the single quotes. Save the file and run `./draw` again. The first square now
+has three rows of stars. Change the number in `draw 3` to choose its starting size.
+
+== Prepare a private preview
+
+Use a launcher built for the recipient's machine and an Idris 2 capsule from
+a channel you trust. The capsule this guide was checked with contains Idris 2 0.8.0 and Chez Scheme 10.4.1
+and requires glibc 2.38 or later. The recipient also needs Bash, standard
+coreutils, writable `/tmp` for the build, and a writable cache on a filesystem that permits execution. Editing requires a writable source file. The launcher uses `getconf` to check glibc
+(`libc-bin` on Ubuntu and Debian). Debian 12 has glibc 2.36 and the capsule is rejected
+with `E-GLIBC-FLOOR`.
+
+Set `channel_project` to the absolute path to a project whose `idris2x.toml`
+selects Idris 2 0.8.0 and gives the trusted channel's manifest URL and public key.
+From the idris2x checkout run the following with Rust 1.89 or newer. The
+`pin` command checks the manifest's signature before writing the lock.
+
+[source,bash]
+----
+(
+  set -e
+  : "${channel_project:?set channel_project to the trusted project directory}"
+  cargo build --release --locked --bin idris2x
+  launcher="$PWD/target/release/idris2x"
+  (
+    cd "$channel_project"
+    "$launcher" pin 0.8.0
+    "$launcher" fetch -o capsule.tar.gz
+  )
+  mkdir first-square
+  cp examples/first-square/{Square.idr,draw} first-square/
+  cp "$launcher" "$channel_project"/{idris2x.lock,capsule.tar.gz} first-square/
+  tests/first-square.sh first-square
+  tar -czf first-square-linux-x86_64.tar.gz first-square
+  sha256sum first-square-linux-x86_64.tar.gz
+)
+----
+
+The test runs a copy in a fresh cache, rejects a damaged capsule, redraws after a
+mistake, and checks that editing the source changes the output. Hand over the
+archive and its SHA-256. The recipient trusts you for the launcher and lock.
+When the selected cache lacks this capsule, the launcher checks the bundled
+archive against the lock before installing. Later runs trust the completed
+local copy. The preview uses its own cache under `$XDG_CACHE_HOME` (normally
+`~/.cache`). Both paths work offline. For a fresh check of the supplied archive,
+or if your home cache is unwritable, create a new cache in a writable project folder:
+
+[source,bash]
+----
+preview_cache=$(mktemp -d "$PWD/first-square-cache.XXXXXXXX") &&
+IDRIS2X_CACHE="$preview_cache" ./draw
+----
+
+If an edit fails to build, read the Idris message. To return to the drawing,
+undo your last change, save `Square.idr`, and run `./draw` again.
