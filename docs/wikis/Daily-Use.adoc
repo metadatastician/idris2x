@@ -42,3 +42,28 @@ idris2x -p idris2@0.8.0 -- idris2 --check src/Proof.idr
 eval "$(idris2x env)"            # exports IDRIS2_PREFIX, CHEZ, PATH, ... for this shell only
 idris2x env --json                # the same, for tools
 ----
+
+== Install an Idris library
+
+Run the compiler's own install command through idris2x:
+
+[source,bash]
+----
+idris2x exec --locked -- idris2 --install library.ipkg
+----
+
+The library goes under `<cache>/packages/sha256-<digest>/`, beside the store, never inside it. `<digest>` is the
+capsule's digest from the lock, so each capsule has its own package directory, and the verified capsule is never
+changed (ADR 0014). Another project that uses the same cache and the same capsule can then name the library in its
+`depends` and build with `idris2x exec --locked -- idris2 --build app.ipkg`. The capsule's bundled packages are found as
+before.
+
+* The lock pins the toolchain, not your libraries. Record the versions and sources of the libraries you install
+  yourself.
+* Use a separate `IDRIS2X_CACHE` for a disposable install, or for CI jobs that must not share installed libraries.
+* By default the compiler ignores the shell's `IDRIS2_PREFIX`, `IDRIS2_PACKAGE_PATH` and `DESTDIR`. With
+  `--inherit-env`, the shell's search paths are added in front of the capsule's and `DESTDIR` is kept; the install
+  prefix is still the package directory above.
+* Libraries installed into a capsule by an earlier idris2x, inside the store, make `idris2x verify` report
+  `E-HASH-MISMATCH` (store-modified). Its fix command moves the capsule directory to a backup beside it before
+  reinstalling, so nothing is deleted. Rebuild those libraries from source afterwards.
