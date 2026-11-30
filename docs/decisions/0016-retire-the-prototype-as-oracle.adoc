@@ -42,9 +42,10 @@ check-ID manifest (roadmap work package WP4: stable check IDs compared as a set,
 failure starts to pass) replaces it. When the manifest lands, this file goes.
 . Behaviour is pinned instead by:
 .. the Rust launcher's tests (`cargo test`) and the chaos suite against the Rust launcher;
-.. the wording contract, `scripts/proto/dx-golden.sh --check`. It renders every error case to
-   `docs/dx/ERROR-CATALOGUE-RENDERED.adoc` and checks that the Rust launcher renders the same bytes. Its renderer
-   (`render.jq`) is a page generator, not a launcher, and it stays;
+.. the wording contract. `scripts/proto/dx-golden.sh --check` renders every error case through the prototype's
+   `__render` hook and compares it with `docs/dx/ERROR-CATALOGUE-RENDERED.adoc`;
+   `IDRIS2X_BIN=target/debug/idris2x scripts/proto/dx-golden.sh --check` checks that the Rust launcher renders the same
+   bytes. `wiki-sync.yml` runs both. The renderer (`render.jq`) is a page generator, not a launcher, and it stays;
 .. the chaos check-ID manifest (WP4), once it lands;
 .. an independent Idris 2 oracle where one helps. The first planned one is for the Sudoku acceptance test from #20.
 . Review points P5 and P8 (prototype parity) close by this ruling. The prototype is not ported forward.

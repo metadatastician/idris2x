@@ -39,7 +39,9 @@ CANNED="127 1 1" expect 1 "a failed check fails" 128 "failures or non-zero exit"
 CANNED="128 0 3" expect 1 "a non-zero exit with no failed check fails" 128 "failures or non-zero exit"
 CANNED="128 0 0" expect 1 "a missing chaos.expected fails" - "missing"
 CANNED="128 0 0" expect 1 "a chaos.expected that is not a number fails" "many" "one whole number"
-[ "$(tr -d ' \n' < "$R/scripts/proto/chaos.expected")" -gt 0 ] && { printf 'ok   %s\n' "this repository has a chaos.expected"; pass=$((pass + 1)); }
+n=$(tr -d ' \n' < "$R/scripts/proto/chaos.expected" 2>/dev/null || true)
+if [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -gt 0 ]; then printf 'ok   %s\n' "this repository has a chaos.expected"; pass=$((pass + 1))
+else printf 'FAIL %s (got "%s")\n' "this repository has a chaos.expected with a positive whole number" "$n"; fail=$((fail + 1)); fi
 
 printf '%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
