@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+= IDR-T0001: type mismatch
+
+Status: lab prototype (idris2x). Not an Idris 2 error code: Idris 2 has none. Proposed upstream as a name, not a number
+(see `../DESIGN.adoc`).
+
+== What it means
+
+An expression is used where a value of another type is needed, and Idris cannot show that the two types are the same.
+Idris decides "the same" by computing: two types are equal when they compute to the same normal form. In a dependent
+type the values inside the type count too, so `Vect n a` and `Vect (n + m) a` are different types unless Idris can
+compute `n` and `n + m` to the same thing.
+
+== How to read the message
+
+* `expected` is the type the place needs (the declared type, or the parameter type of the function being applied).
+* `given` is the type of the expression you wrote there.
+* `They first differ here` names the smallest parts of the two types that disagree. Fix that part first.
+
+The roles are given only when the prototype knows them; otherwise it shows "one side" and "other side".
+
+== Broken example
+
+Checked by `tests/diagnostics-lab/test.sh`: this must fail with IDR-T0001.
+
+[source,idris]
+----
+include::../../../../tests/diagnostics-lab/explain-examples/T0001Broken.idr[lines=3..]
+----
+
+== Fixed example
+
+Checked by the same test: this must type-check.
+
+[source,idris]
+----
+include::../../../../tests/diagnostics-lab/explain-examples/T0001Fixed.idr[lines=3..]
+----
+
+== Common causes
+
+* A `Nat` where an `Integer` is needed, or the reverse: convert with `cast`.
+* `"J"` (a `String`) where `'J'` (a `Char`) is needed.
+* A function given too few arguments: its type is still a function.
+* A `Maybe a` used as an `a`: handle `Nothing` first.
+* An equality proof by `Refl` whose sides do not compute to the same value, such as `n + 0 = n`: `+` on `Nat`
+  computes on its first argument, so use a lemma (`plusZeroRightNeutral`) or induction.
