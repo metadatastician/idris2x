@@ -99,8 +99,8 @@ document. Capsule digests, sizes and glibc floors are read from the verified man
   `(toolchain …)` as a JSON array, in deed order: either a new `deed-field.sh` mode (one clause per line, indexed) or
   a toolchain extractor beside `extract.sh` that walks the `--clause` token stream. It stays a reader that authors
   nothing. The Nickel contracts are also the schema of the clauses' data, so a malformed clause fails at the
-  contract, with its path. When kyX gains deed back ends, the same Nickel programs become its specification: kyX either runs them, or is checked against their output byte for byte. That
-  honours D313 without waiting for kyX.
+  contract, with its path. When kyX gains deed back ends, the same Nickel programs become its specification: kyX
+  either runs them, or is checked against their output byte for byte. That honours D313 without waiting for kyX.
 . *This ADR changes nothing in the launcher.* It reads `idris2x.lock` and capsule bytes, as now. The JCS lock is a
   separate, owner-ruled launcher change (#30), on which the lock projection depends. ADR 0008 is unchanged: the
   executor reads no deed and no channel.
