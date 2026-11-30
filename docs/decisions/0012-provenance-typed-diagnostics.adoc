@@ -6,7 +6,7 @@ Date: 2026-11-16
 
 == Status
 
-Proposed. A design model is machine-checked (Idris 2 0.8.0); nothing is built in the launcher, which does not exist.
+Proposed. A design model is machine-checked (Idris 2 0.8.0). The Rust launcher now exists (ADR 0007), and its message module `src/msg.rs` carries the provenance types, with 8 `compile_fail` doctests (ADR 0012, "Experiment proposed before any build"). Still open: the "channel text in fix" mutant as a CI check, the advisory field in `src/contracts/channel-v1.schema.json`, and the Creusot and Verus runs (`docs/status/PROOF-STATUS.adoc`).
 The number 0012 was free on `claude/dx-design` when this was written; renumber if the main thread has taken it.
 
 == Context
@@ -107,7 +107,7 @@ record it as a direction, not a plan.
 
 === Negative
 * A wrong hint still needs a launcher release to fix.
-* Provenance types cost lines in a launcher capped at 1,000. Estimated, not measured: four newtypes and one enum.
+* Provenance types cost lines in a launcher capped at 2,000 (the owner raised the cap from 1,000 on 2026-11-26; ADR 0007). Estimated, not measured: four newtypes and one enum.
 
 === Neutral
 * The Rust obligation is separate and open: state T1 to T4 with Creusot (Pearlite) and with Verus on the launcher's
