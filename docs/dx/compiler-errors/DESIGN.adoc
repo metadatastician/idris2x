@@ -268,3 +268,12 @@ D8. The totality gate: move the lab out of `src/` *(chosen)*, or allowlist the e
 * *hyperpolymath/echidna:* hole and tactic suggestions as a future source of "next step" hints for proof errors.
 * *catachresis-colloquium/tentacles-agentic-syllabus:* the "seven tentacles" are not named in the repository; the
   owner should confirm what it is to hold.
+* *hyperpolymath/ijson-jcs* (owner ruling D9(a), 2026-11-30; the desk runs it as a separate thread): check each JSON
+  file with one serializer process, not one per JSON Lines record. Its copy here, `scripts/check-ijson-jcs.sh`, is
+  downstream and is not patched in this repository.
+* *metadatastician/standards*, canon proposal (owner ruling D9(b); a proposal, not an edit): a benchmark measures its
+  workload on a *fixed input*, never on the live repository. A workload whose input is the repository's own files
+  grows with every pull request's data, so a regression gate on it fails changes that touch no code. idris2x's
+  `ijson_jcs` workload now runs on a generated fixture (`benches/template_bench.sh`). Its `escape_hatches` workload
+  still scans the live `src/`, `verification/` and `.machine_readable/coaptation/`, the same class of problem, and is
+  left for the canon ruling.

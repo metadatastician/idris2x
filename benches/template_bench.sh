@@ -106,7 +106,31 @@ run_workload escape_hatches 5 bash "$REPO_ROOT/scripts/check-escape-hatches.sh" 
 # Clear any caller-supplied IJSON_JCS binary override so the benchmark always
 # measures the same deterministic JS RFC 7493/8785 workload calibrated in
 # benches/baseline.json (production gates still honour IJSON_JCS on PATH).
-run_workload ijson_jcs 5 env -u IJSON_JCS IJSON_JCS_FORCE_JS=1 bash "$REPO_ROOT/scripts/check-ijson-jcs.sh" --enforce "$REPO_ROOT"
+#
+# The checker is measured on a FIXED input, not on the live repository (owner
+# ruling D9(b), 2026-11-30). On the live tree the workload's input grew with
+# every JSON file a pull request added, and the checker starts one process per
+# JSON document or JSON Lines record, so a PR that committed 12 JSON test
+# outputs (#34) tripped the regression gate without touching any code. The
+# fixture is generated here, byte for byte the same on every run: 19 canonical
+# documents, 41,819 bytes in all: the same count and nearly the same bytes as the
+# 19 documents the checker read on main at 5e166fe (41,765 bytes), so the
+# calibrated baseline in benches/baseline.json stays comparable. Measured on one
+# machine on 2026-11-30: main 1.378x, this fixture 1.473x and 1.571x (two runs),
+# all ORDINARY against the 2.0x limit.
+IJSON_FIXTURE="$(mktemp -d)"
+trap 'rm -rf "$IJSON_FIXTURE"' EXIT
+make_ijson_fixture() {
+  local dir="$1" i
+  command -v jq >/dev/null 2>&1 || { echo "template_bench: jq is required to build the ijson_jcs fixture" >&2; exit 2; }
+  for i in $(seq -w 1 19); do
+    jq -cnS --arg i "$i" \
+      '{fixture: "ijson_jcs", id: $i, items: [range(0; 67) | {k: ("key-\(.)"), n: ., ok: (. % 2 == 0)}]}' \
+      > "$dir/doc-$i.json"
+  done
+}
+make_ijson_fixture "$IJSON_FIXTURE"
+run_workload ijson_jcs 5 env -u IJSON_JCS IJSON_JCS_FORCE_JS=1 bash "$REPO_ROOT/scripts/check-ijson-jcs.sh" --enforce "$IJSON_FIXTURE"
 run_workload required_contexts 5 bash "$REPO_ROOT/scripts/check-required-contexts.sh" "$REPO_ROOT"
 run_workload root_shape 5 bash "$REPO_ROOT/scripts/check-root-shape.sh" "$REPO_ROOT"
 
