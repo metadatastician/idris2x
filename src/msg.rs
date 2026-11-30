@@ -121,6 +121,7 @@ impl Txt<Checked> {
     }
 }
 
+// budget: table
 /// The policy table of ADR 0012: which provenance may fill which slot. The module is private,
 /// so no other part of the launcher can add a row.
 mod policy {
@@ -139,6 +140,7 @@ mod policy {
     impl InFact for Checked {}
     impl InFact for Channel {}
 }
+// budget: end
 macro_rules! slot {
     ($(#[$d:meta])* $name:ident: $rule:ident) => {
         $(#[$d])*
@@ -150,12 +152,14 @@ macro_rules! slot {
         }
     };
 }
+// budget: table
 slot!(/// A value for prose: summary, story, state, why, fix lead, note.
     Prose: InProse);
 slot!(/// A value for the fix command.
     Fix: InFix);
 slot!(/// A value shown only as a labelled fact.
     Fact: InFact);
+// budget: end
 include!("errors_gen.rs");
 
 pub type R<T> = Result<T, Fail>;

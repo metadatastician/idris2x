@@ -11,7 +11,7 @@ fail() { echo "FAIL: $*" >&2; cat "$work/out" >&2; exit 1; }
 mkdir -p "$work/bin" "$work/tree/scripts" "$work/tree/benches" "$work/tree/src" \
   "$work/tree/verification" "$work/tree/.machine_readable/coaptation"
 # Hide optional compilers so the controls are independent of the host tools.
-for tool in bash dirname mkdir mktemp rm find sort seq date env; do
+for tool in bash dirname mkdir mktemp rm find sort seq date env awk comm grep head sed; do
   ln -s "$(command -v "$tool")" "$work/bin/$tool"
 done
 cp "$repo/scripts/run-proven-suite.sh" "$work/tree/scripts/"
@@ -50,6 +50,8 @@ grep -qF 'ALL APPLICABLE LANES PASSED' "$work/out" || fail 'missing success outc
 jq -e '.schema_version == 1 and .entries[0].provenance == "Static-Checked"
   and .entries[0].proof_ladder == [{proof_file:"src/Proof.idr"}]' \
   "$work/reports with spaces/run.json" >/dev/null || fail 'static report overclaims or loses proof files'
+grep -qF 'Idris2 proof manifest: skipped (idris2 not on PATH)' "$work/out" \
+  || fail 'compiler absence was not shown'
 [[ "$(wc -l < "$LANE_CALLS")" -eq 17 ]] || fail 'clean run did not dispatch all required lanes'
 echo 'PASS: clean runner executes all lanes and emits an honest report at a path with spaces'
 
@@ -95,6 +97,10 @@ mv "$work/tree/scripts/check-lock-sync.sh" "$work/saved-lane"
 run 2 "$runner"
 grep -qF 'missing required gate script' "$work/err" || fail 'missing gate did not cause setup error'
 mv "$work/saved-lane" "$work/tree/scripts/check-lock-sync.sh"
+run 2 "$runner" --report "$work/reports with spaces"
+grep -qF 'could not write proof report' "$work/err" || fail 'report write failure was not explained'
+! grep -qxF 'emit-aggregate-inputs.sh' "$LANE_CALLS" || fail 'failed report write still invoked aggregation'
+grep -qxF 'run-all.sh' "$LANE_CALLS" || fail 'report write failure suppressed later lanes'
 echo 'PASS: failures fold to 1/2, setup takes precedence, options and missing gates fail explicitly'
 
 # The PR adds these required lanes. A total dispatch count alone cannot prove
@@ -115,19 +121,70 @@ for gate in check-workflow-edges.sh check-hypatia-ignore.sh check-hypatia-rule-o
 done
 echo 'PASS: all three new governance lanes dispatch once, propagate failures, and require their scripts'
 
+mkdir -p "$work/tree/verification/proofs/idris2"
+cp "$repo/scripts/"{check-proofs,scan-dangerous}.sh "$work/tree/scripts/"
+cat > "$work/tree/verification/proofs/idris2/MANIFEST" <<'EOF'
+src|Proof.idr|gated|
+verification/proofs/idris2|Quarantined.idr|quarantine|known failure
+EOF
+printf 'module Quarantined\n%%default total\n' > "$work/tree/verification/proofs/idris2/Quarantined.idr"
+export IDRIS_CALLS="$work/idris-calls"
 cat > "$work/bin/idris2" <<'SH'
 #!/usr/bin/env bash
-[[ "$1" == --check && "$2" == src/Proof.idr ]] || exit 99
-exit "${IDRIS_STATUS:-0}"
+if [[ "$1" == --version ]]; then
+  echo 'Idris2 mock'
+  exit 0
+fi
+[[ "$#" == 2 && -f "$2" ]] || exit 99
+printf '%s %s %s\n' "$1" "${PWD##*/}" "$2" >> "$IDRIS_CALLS"
+case "$1" in
+  --check)
+    if [[ "$2" == Quarantined.idr && "${QUARANTINE_FIXED:-0}" != 1 ]]; then
+      echo 'Error: expected quarantined failure'
+      exit 1
+    fi
+    if [[ "$2" == Proof.idr && "${PROOF_MUTANT:-}" == error ]]; then
+      echo 'Error: Module Missing not found'
+    fi ;;
+  --no-banner)
+    read -r holes_query && read -r quit_query
+    [[ "$holes_query" == :m && "$quit_query" == :q ]] || exit 99
+    if [[ "$2" == Proof.idr && "${PROOF_MUTANT:-}" == hole ]]; then
+      echo '1 hole: Proof.todo'
+    else
+      echo 'No holes'
+    fi ;;
+  *) exit 99 ;;
+esac
 SH
 chmod +x "$work/bin/idris2"
 run 0 "$runner" --report "$work/checked.json"
-jq -e '.entries[0].provenance == "Actually-Proven"' "$work/checked.json" >/dev/null \
-  || fail 'successful proof checking did not promote provenance'
-IDRIS_STATUS=1 run 1 "$runner" --report "$work/rejected.json"
+grep -qF 'PASS (0): Idris2 proof manifest' "$work/out" || fail 'installed compiler did not run the manifest lane'
+grep -qxF -- '--check src Proof.idr' "$IDRIS_CALLS" || fail 'gated proof was checked from the wrong directory'
+grep -qxF -- '--no-banner src Proof.idr' "$IDRIS_CALLS" || fail 'manifest did not check for holes'
+grep -qxF -- '--check idris2 Quarantined.idr' "$IDRIS_CALLS" || fail 'quarantine was not checked from its source root'
+jq -e '.schema_version == 1 and .entries[0].provenance == "Static-Checked"
+  and .entries[0].proof_ladder == [{proof_file:"src/Proof.idr"}, {proof_file:"verification/proofs/idris2/Quarantined.idr"}]' \
+  "$work/checked.json" >/dev/null || fail 'manifest pass overclaims the whole corpus or loses proof files'
+PROOF_MUTANT=error run 1 "$runner" --report "$work/rejected.json"
+grep -qF 'Error: Module Missing not found' "$work/out" || fail 'zero-exit compiler diagnostic was hidden'
+grep -qF 'SUBJECT FAILURE (1 failing lane(s))' "$work/err" || fail 'manifest failure was not counted once'
 jq -e '.entries[0].provenance == "Static-Checked"' "$work/rejected.json" >/dev/null \
-  || fail 'failed typecheck was labelled Actually-Proven'
-echo 'PASS: proof provenance is promoted only after successful typechecking'
+  || fail 'failed typechecking changed the warrant of the independent lint'
+PROOF_MUTANT=hole run 1 "$runner"
+grep -qF 'Error: unsolved holes' "$work/out" || fail 'manifest did not reject a typechecked hole'
+QUARANTINE_FIXED=1 run 1 "$runner"
+grep -qF 'PASS -- UNEXPECTED' "$work/out" || fail 'quarantine improvement was silently accepted'
+FAIL_GATE=check-escape-hatches.sh run 1 "$runner" --report "$work/unproven.json"
+jq -e '.entries[0].provenance == "Unproven"' "$work/unproven.json" >/dev/null \
+  || fail 'failed lint was reported as Static-Checked'
+mv "$work/tree/scripts/check-proofs.sh" "$work/saved-lane"
+run 2 "$runner"
+grep -qF 'missing required gate script: scripts/check-proofs.sh' "$work/err" \
+  || fail 'missing manifest checker was ignored with a compiler present'
+mv "$work/saved-lane" "$work/tree/scripts/check-proofs.sh"
+rm "$work/bin/idris2"
+echo 'PASS: manifest dispatch, quarantines, zero-exit errors and holes preserve proof warrants'
 
 bench="$work/tree/benches/template_bench.sh"
 run 0 "$bench" --json "$work/tree"

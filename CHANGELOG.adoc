@@ -10,6 +10,11 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 
 ==== Added
 
+* `creusot` runs on every pull request (no path filter) so it can be a required check, and `.github/rulesets/Required-Checks.json`
+  lists the eight check runs the owner may require: chaos, Rust CI, estate-rules, mint-gates, the three secret-scan jobs and creusot.
+* Chaos gate: every check has a stable ID, and `scripts/proto/chaos-gate.sh` compares each run's IDs with the committed
+  `scripts/proto/chaos-manifest.txt` (missing, unexpected, repeated, or an expected failure that passes all fail). The
+  `unicode_paths` canary is an expected failure with an XPASS alarm; the canaries now run in chaos drill T14 (130 checks).
 * Minted from `hyperpolymath/rsr-template-repo` with the `rust-cli` archetype; deed identity filled (IS, IS-NOT, chain).
 * Phase 0 results: ADRs 0004–0011, threat model, maintainers' abandonment contract, Phase 0 report with measured numbers,
   prior-art survey, estate-integration notes, upstream notes and the beyond-repo list.
@@ -124,6 +129,18 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
   with the template's `deny.toml`. The workflow has not run on GitHub yet and is not a required check. Run locally,
   `cargo deny` passes all four checks. `webpki-root-certs` 1.0.12 is `CDLA-Permissive-2.0`; the owner allowed
   that licence for that one crate (2026-11-27), and `deny.toml` carries it as a crate-scoped exception.
+* The bash prototype is retired as an oracle (ADR 0016, owner ruling 2026-11-30). `chaos-gate.sh` runs the chaos suite
+  against the Rust launcher in both styles and checks the pass count against `scripts/proto/chaos.expected` (128);
+  `tests/chaos_gate_test.sh` checks the gate's refusals with a stub suite. Review points P5 and P8 are closed.
+* The compiler installs packages under a per-capsule prefix outside the store (ADR 0014, not released). `exec -- idris2`
+  and `env` set `IDRIS2_PREFIX` to `<cache>/packages/sha256-<digest>` and point the stock package, support and library
+  paths at the capsule, so `idris2 --install` can no longer make `verify` fail with `E-HASH-MISMATCH/store-modified`.
+  New case `E-STORE-IO/package-path`. The `store-modified` fix now moves the damaged directory to a backup instead of
+  removing it. Taken from PR #20 (Codex), split by owner ruling.
+* The launcher is held to a complexity budget instead of a 2,000-line cap (ADR 0015, owner ruling 2026-11-30): at
+  most 1,000 logical lines and 400 cognitive complexity over the hand-written Rust of every shipped binary, measured by
+  `scripts/check-launcher-budget.sh` with `rust-code-analysis-cli` 0.0.25. Generated code, tests and data-only table
+  regions do not count. `wiki-sync.yml` runs it on every change to `src/**`; the line count stays as an advisory script.
 * `idris2x pin` writes `idris2x.lock` as I-JSON in JCS form (RFC 8785) with one final newline, instead of indented JSON
   (owner ruling 2026-11-30), so a lock has one canonical byte form. *Migration:* nothing to do. Every launcher reads
   both forms, and the next `idris2x pin` rewrites an indented lock canonically; the change shows as a one-time diff of
