@@ -1,0 +1,11 @@
+1/1: Building C10TupleOrder (C10TupleOrder.idr)
+Error: While processing right hand side of swapped. Can't find an implementation for Num String.
+
+C10TupleOrder:8:19--8:20
+ 4 | 
+ 5 | -- A pair built in the wrong order.
+ 6 | total
+ 7 | swapped : (Nat, String)
+ 8 | swapped = ("one", 1)
+                       ^
+

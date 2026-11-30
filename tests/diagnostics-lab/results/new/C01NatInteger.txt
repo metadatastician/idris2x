@@ -1,0 +1,17 @@
+error[IDR-T0001]: type mismatch
+  --> C01NatInteger.idr:8:12
+     |
+   8 | count xs = length xs
+     |            ^^^^^^^^^
+
+  This name has 3 meanings here, and none fits. The closest, `Prelude.Types.List.length`, fails: This expression does not have the type this place needs.
+
+    expected: Integer
+       given: Nat
+
+  why: The value here has one type, but the place it is used needs another, and Idris found no way to make them the same.
+
+  try:   convert the Nat with `cast`, e.g. `cast (length xs)`
+  maybe: the other 2 meaning(s) failed on an argument, so they are not shown; the original text lists them
+
+  explain: https://github.com/metadatastician/idris2x/blob/main/docs/dx/compiler-errors/explain/IDR-T0001.adoc

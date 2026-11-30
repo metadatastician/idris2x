@@ -74,7 +74,7 @@ engineering properties (PROOF-POLICY). It is not written yet.
 == Codes are names
 
 Following Lean 4 and Agda, not rustc: the code is a name with a version. The lab uses `IDR-T0001` (type mismatch),
-`IDR-N0001` (undefined name) and `IDR-X0000` (not yet structured) only because the explanation pages need file names.
+`IDR-L0001` (literal at the wrong type), `IDR-N0001` (undefined name) and `IDR-X0000` (not yet structured) only because the explanation pages need file names.
 The proposal for upstream is names such as `idris.typeMismatch`, each with a `since` version and an optional `removed`
 version, append-only, like `src/errors/errors.toml` here.
 
@@ -104,6 +104,109 @@ These are not done, and nothing here claims they are:
 * error-tolerant or counter-factual unification (Eremondi et al. 2019);
 * blame localisation (Seidel et al. 2017);
 * any experiment with people.
+
+== Fit with the estate's grammars: deed, k9 and the contractiles
+
+Read on 2026-11-30:
+
+* this repository's `.machine_readable/contractiles/<verb>/` files (`<verb>.ncl` runners and `<verb>.k9.ncl`
+  declarations);
+* `metadatastician/standards` (shallow clone, read only): `1-formats/contractiles/CANONICAL-TEMPLATES.adoc`,
+  `1-formats/k9/` and `3-practice/PROOF-POLICY.adoc`.
+
+=== What already exists here, and is built on
+
+* `src/errors/errors.toml` is the launcher's typed error table: append-only exit codes, with generated runbooks and
+  issue forms (ADR 0009).
+* `docs/dx/` is the launcher's DX design: principles, the catalogue, journeys and adoption.
+* ADR 0012 types diagnostic text by its provenance, with an Idris 2 model in
+  `verification/proofs/idris2/Diagnostics/Provenance.idr`.
+
+The compiler work reuses all three ideas. Codes are data and append-only. The explanation pages play the part of the
+runbooks. Roles are provenance, the same idea ADR 0012 applies to channel text. This design is a sibling of the
+launcher's catalogue: its codes are a separate namespace (`IDR-`), never mixed into `errors.toml`, because the
+launcher's codes are exit statuses of idris2x and these are compiler diagnostics.
+
+=== The four questions
+
+Can a diagnostic be a machine-readable record in the estate's grammars, checked by a k9 contract?::
+*Yes, cleanly.* `src/lab/diagnostics/diagnostic.ncl` states the `Diagnostic` record as a Nickel contract. It is pure
+validation with no side effects, so it sits in the k9 *Yard* tier. Besides shape, it checks:
++
+* the registered code;
+* that a span is 1-based and does not run backwards;
+* that sides claiming roles carry both roles;
+* that the explanation link is the page for the diagnostic's own code.
++
+The JSON form is I-JSON with members in sorted order, so it also fits the estate's JSON route. The deed grammar is
+the wrong home: a deed describes a repository, not a stream of events. The code *registry* (names, since and removed
+versions, explanation paths) belongs in a TOML data file like `errors.toml`. That file is not written yet: the lab's
+three codes are listed in `diagnostic.ncl` and in `FromError.idr`, which is a duplication to remove.
+
+Do Bust documents map onto compiler failure classes and their explanations?::
+*Partly, with a conflict.* This repository's `bust/bust.ncl` declares failure modes, each with an
+`injection_probe` (a command that causes the failure) and a `recovery_probe` (a command that shows recovery). That is
+exactly the shape of an explanation page: the broken example must fail with its code, and the fixed example must
+check. `tests/diagnostics-lab/test.sh` already runs that pair. Two things block a clean mapping:
++
+* The `class` enum is closed to runtime failures (`'network`, `'disk_full`, `'oom` and so on). It has no place for a
+  diagnostic class.
+* Canon gives Bust a different meaning. In `CANONICAL-TEMPLATES.adoc`, Bust is the hard-stop surface ("this is
+  broken / expired / must-not-run").
+
+Does Dust map onto deprecations and migration help across Idris 2 versions?::
+*Yes for the registry; partly for users.* Canon Dust is "the rollback and deprecation surface". It fits two things:
++
+* a diagnostic code's own life (`since`, `removed`, the replacement name);
+* the compiler's existing `Deprecated` warning (`%deprecate`): a record of what was retired in which Idris 2 version
+  and what replaces it, rendered as migration help.
++
+This repository's `dust/dust.ncl` reads Dust as exnovation, the removal of the repository's own obsolete files. Users'
+migration across compiler versions is outside both readings. It would need a new declaration kind, not a new use of
+the existing one.
+
+Should Must, Trust and Adjust set the error-UX invariants?::
+*Must and Trust: yes. Adjust: yes, once its meaning is settled.* Proposed declarations, not added in this pull
+request (adding contract entries is the owner's call):
++
+* *Must* (hard gate):
+** every `--json` line satisfies `diagnostic.ncl`;
+** every registered code has an explanation page whose broken and fixed examples pass;
+** no "expected"/"given" label is printed without a known role (once upstream records roles).
+* *Trust:* suggestions are data. They are never run, never fetched, and carry no channel text (ADR 0012's
+  non-interference, extended to compiler hints).
+* *Adjust*, read as accessibility (this repository's `adjust.ncl`: "accessibility compliance (WCAG 2.1 AA
+  baseline)"):
+** no meaning carried by colour alone;
+** the full text under `NO_COLOR`;
+** a linear text order a screen reader can follow;
+** plain-language "why" sentences.
++
+The text renderer already meets the first three by construction, since it emits no colour at all. That has not been
+tested with a screen reader.
+
+=== Gaps in standards itself (canon proposals for the owner, not edits)
+
+G1. The contractile verbs mean different things in three places:
++
+* the estate CLAUDE.md: Adjust is accessibility, Dust is exnovation drift, Bust is failure and breakage;
+* `standards/1-formats/contractiles/CANONICAL-TEMPLATES.adoc`: Adjust is drift tolerance, Dust is rollback and
+  deprecation, Bust is hard stop and must-not-run;
+* this repository: `adjust/adjust.ncl` says accessibility, but `adjust/adjust.k9.ncl` says "Drift-tolerance +
+  corrective-action runner"; `bust/bust.ncl` is failure drills; `dust/dust.ncl` is exnovation.
++
+One canonical table of verb meanings is needed before any repository can map anything onto them reliably.
+G2. Bust's `class` enum is closed to runtime faults. A *diagnostic-class* failure mode, with a broken-input probe and
+  a fixed-input probe, has no place in it.
+G3. There is no estate schema for *user-facing diagnostics*: code, span, roles, suggestion confidence and explanation
+  link. `errors.toml` (here), typell's `TypeError {span, hint}` and this `Diagnostic` are three local answers to one
+  question.
+G4. `standards` still carries `.a2ml` files (`1-formats/contractiles/trust/Trustfile.a2ml`,
+  `intend/Intentfile.a2ml`, `3-practice/accessibility/STANDARD.a2ml`), although A2ML is retired (D312/D313). This is
+  drift for the owner to rule on; it is not touched here.
+G5. The accessibility standard has an "error-prevention" section (`STANDARD.a2ml`, line 130) that is written for web
+  pages, not for terminal or editor diagnostics. A short terminal and editor profile would let Adjust gate compiler
+  output.
 
 == Decisions for the owner
 

@@ -1,0 +1,13 @@
+error[IDR-N0001]: undefined name
+  --> C11UndefinedTypo.idr:12:8
+      |
+   12 | four = doubel 2
+      |        ^^^^^^
+
+  Nothing called `doubel` is defined here.
+
+  why: Idris looked in this module and everything it imports, and found no definition with this exact name (names are case-sensitive).
+
+  try:   did you mean `double`?
+
+  explain: https://github.com/metadatastician/idris2x/blob/main/docs/dx/compiler-errors/explain/IDR-N0001.adoc

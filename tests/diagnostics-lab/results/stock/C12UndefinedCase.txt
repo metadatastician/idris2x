@@ -1,0 +1,11 @@
+1/1: Building C12UndefinedCase (C12UndefinedCase.idr)
+Error: While processing right hand side of size. Undefined name Length. 
+
+C12UndefinedCase:8:11--8:17
+ 4 | 
+ 5 | -- A Prelude name with the wrong capitalisation.
+ 6 | total
+ 7 | size : List a -> Nat
+ 8 | size xs = Length xs
+               ^^^^^^
+Did you mean: length?

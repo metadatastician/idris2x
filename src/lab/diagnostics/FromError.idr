@@ -19,7 +19,7 @@ import Idris.REPL.Opts
 import Idris.Resugar
 import Idris.Syntax
 import Libraries.Text.PrettyPrint.Prettyprinter
-import Libraries.Text.PrettyPrint.Prettyprinter.Render.String
+import Libraries.Text.PrettyPrint.Prettyprinter.Render.String as RS
 
 import Data.List
 import Data.List1
@@ -40,7 +40,7 @@ showTerm env tm
     = do defs <- get Ctxt
          ntm <- normaliseHoles defs env tm
          itm <- resugar env ntm
-         pure (renderString (layoutPretty (LayoutOptions Unbounded) (prettyBy Syntax itm)))
+         pure (RS.renderString (layoutPretty (MkLayoutOptions Unbounded) (prettyBy Syntax itm)))
 
 toSpan : String -> FC -> Maybe Span
 toSpan file fc
@@ -51,7 +51,7 @@ stockText : {auto c : Ref Ctxt Defs} -> {auto s : Ref Syn SyntaxInfo} ->
             {auto o : Ref ROpts REPLOpts} -> Error -> Core String
 stockText err
     = do doc <- perror err
-         pure (renderString (layoutPretty (LayoutOptions Unbounded) (unAnnotate doc)))
+         pure (RS.renderString (layoutPretty (MkLayoutOptions Unbounded) doc))
 
 ------------------------------------------------------------------------------
 -- Reading the shape of a printed type
@@ -64,7 +64,7 @@ headOf t
       if isInfixOf " -> " t' then "->"
       else if isInfixOf " = " t' then "="
       else if isPrefixOf "(" t' && isInfixOf ", " t' then ","
-      else case words t' of
+      else case Data.String.words t' of
                 (w :: _) => w
                 [] => ""
 
@@ -107,7 +107,7 @@ whyFor g e
 ||| Suggestions from the two whole types and the part that differs.
 suggestFor : (given, expected : String) -> (fg, fe : String) -> List Suggestion
 suggestFor g e fg fe
-    = nub' $ concatMap rule [(g, e), (fg, fe)]
+    = nub' $ concatMap rule (the (List (String, String)) [(g, e), (fg, fe)])
   where
     nub' : List Suggestion -> List Suggestion
     nub' [] = []
@@ -136,6 +136,63 @@ suggestFor g e fg fe
                           then [MkSuggestion Confident "an IO action is needed here: call one (e.g. `putStrLn`), or wrap a plain value with `pure`"]
                           else []
           _ => []
+
+||| Nat arithmetic in an equality: `plus n m` is how `n + m` prints here.
+arithHint : (a, b : String) -> List Suggestion
+arithHint a b
+    = if isInfixOf "plus " a || isInfixOf "plus " b
+         then [ MkSuggestion Possible
+                  "`plus x y` is `x + y`. If the two really differ, the stated type is wrong (for `xs ++ ys` the length is `n + m`)"
+              , MkSuggestion Possible
+                  "if they are equal but Idris cannot see it (`n + 0` does not compute, because `+` recurses on its first argument), use a lemma such as `plusZeroRightNeutral`, or prove it by induction" ]
+         else []
+
+||| `FromString T`, `Num T`, `FromChar T`, `FromDouble T`: a literal at type T.
+||| Drop one pair of outer parentheses: `(IO ())` reads as `IO ()`.
+unparen : String -> String
+unparen s = if isPrefixOf "(" s && isSuffixOf ")" s then substr 1 (minus (length s) 2) s else s
+
+literalGoal : String -> Maybe (String, String, String)
+literalGoal g
+    = case Data.String.words g of
+           ("FromString" :: rest) => Just ("string", "FromString", unparen (unwords rest))
+           ("Num" :: rest) => Just ("number", "Num", unparen (unwords rest))
+           ("FromChar" :: rest) => Just ("character", "FromChar", unparen (unwords rest))
+           ("FromDouble" :: rest) => Just ("decimal", "FromDouble", unparen (unwords rest))
+           _ => Nothing
+
+literalHint : (kind, ty : String) -> List Suggestion
+literalHint "string" "Char" = [MkSuggestion Confident "a Char is written in single quotes: `'J'`, not `\"J\"`"]
+literalHint "string" ty
+    = if isPrefixOf "IO" ty || isPrefixOf "(IO" ty
+         then [MkSuggestion Confident "an IO action is needed: print the text with `putStrLn \"...\"`, or return a value with `pure`"]
+         else []
+literalHint "number" "String"
+    = [ MkSuggestion Possible "if arguments or the parts of a pair are in the wrong order, swap them"
+      , MkSuggestion Possible "if you meant the digits as text, write them as a string, or convert with `show`" ]
+literalHint _ _ = []
+
+||| Strip the implicit binders off a goal so `FromString Char` reads as such
+||| (as upstream `dropEnv` in Idris.Error does).
+dropEnv : {vars : _} -> Env Term vars -> Term vars -> (ns ** (Env Term ns, Term ns))
+dropEnv env (Bind _ n b@(Pi {}) sc) = dropEnv (b :: env) sc
+dropEnv env (Bind _ n b@(Let {}) sc) = dropEnv (b :: env) sc
+dropEnv env tm = (_ ** (env, tm))
+
+||| The alternative whose error covers the widest span, if exactly one does.
+widest : List (Maybe Name, Error) -> Maybe (Maybe Name, Error)
+widest alts
+    = let scored = map (\a@(_, e) => (width (getErrorLoc e), a)) alts
+          best = foldr max 0 (map fst scored)
+      in case filter (\s => fst s == best) scored of
+              [(_, a)] => Just a
+              _ => Nothing
+  where
+    width : Maybe FC -> Int
+    width (Just fc) = case isNonEmptyFC fc of
+                           Just (_, (sl, sc), (el, ec)) => (el - sl) * 10000 + (ec - sc)
+                           Nothing => 0
+    width Nothing = 0
 
 ------------------------------------------------------------------------------
 -- Error to Diagnostic
@@ -179,10 +236,19 @@ toDiagnostic : {auto c : Ref Ctxt Defs} -> {auto s : Ref Syn SyntaxInfo} ->
 toDiagnostic file err
     = do orig <- stockText err
          defs <- get Ctxt
-         d <- build orig (unwrap err)
+         err' <- toFullNames err
+         d <- build orig (unwrap err')
          put Ctxt defs
          pure d
   where
+    fallback : String -> Error -> Core Diagnostic
+    fallback orig e
+        = pure $ MkDiagnostic "IDR-X0000" "error (not yet structured by this prototype)"
+                   (toSpan file (fromMaybe EmptyFC (getErrorLoc e)))
+                   (fromMaybe orig (head' (lines orig)))
+                   "This class of error is passed through unchanged; see the original text."
+                   Nothing Nothing [] (explainBase ++ "IDR-X0000.adoc") orig
+
     build : String -> Error -> Core Diagnostic
     -- ASSUMPTION A1 (checked on the corpus, not proven): the outermost
     -- WhenUnifying raised by `checkExp` carries (given, expected), in that order
@@ -192,18 +258,20 @@ toDiagnostic file err
              g <- showTerm env x
              ex <- showTerm env y
              inner <- innermost e
-             let focus = case inner of
+             let focus : Maybe Sides
+                 focus = case inner of
                               Just (a, b) => if (a == g && b == ex) || (a == ex && b == g)
                                                 then Nothing
                                                 else Just (orient g ex a b)
                               Nothing => Nothing
-             let (fg, fe) = case focus of
-                                 Just (Roles a b) => (a, b)
-                                 _ => (g, ex)
+             let fgfe : (String, String)
+                 fgfe = case focus of
+                             Just (Roles a b) => (a, b)
+                             _ => (g, ex)
              pure $ MkDiagnostic "IDR-T0001" "type mismatch" (toSpan file fc)
                       "This expression does not have the type this place needs."
-                      (whyFor fg fe) (Just (Roles g ex)) focus
-                      (suggestFor g ex fg fe) (explainBase ++ "IDR-T0001.adoc") orig
+                      (whyFor (fst fgfe) (snd fgfe)) (Just (Roles g ex)) focus
+                      (suggestFor g ex (fst fgfe) (snd fgfe)) (explainBase ++ "IDR-T0001.adoc") orig
     build orig (CantConvert fc gam env x y)
         = do setCtxt gam
              a <- showTerm env x
@@ -222,9 +290,42 @@ toDiagnostic file err
                    ("Nothing called `" ++ show n ++ "` is defined here.")
                    "Idris looked in this module and everything it imports, and found no definition with this exact name (names are case-sensitive)."
                    Nothing Nothing [] (explainBase ++ "IDR-N0001.adoc") orig
-    build orig e
-        = pure $ MkDiagnostic "IDR-X0000" "error (not yet structured by this prototype)"
-                   (toSpan file (fromMaybe EmptyFC (getErrorLoc e)))
-                   (fromMaybe orig (head' (lines orig)))
-                   "This class of error is passed through unchanged; see the original text."
-                   Nothing Nothing [] (explainBase ++ "IDR-X0000.adoc") orig
+    -- Equality constraints carry no roles at all, so none are claimed.
+    build orig (CantSolveEq fc gam env x y)
+        = do setCtxt gam
+             a <- showTerm env x
+             b <- showTerm env y
+             pure $ MkDiagnostic "IDR-T0001" "type mismatch" (toSpan file fc)
+                      ("Idris needed `" ++ a ++ "` and `" ++ b ++ "` to be the same value, and could not show it.")
+                      "Types here contain values; Idris compares them by computing, and these two do not compute to the same thing."
+                      (Just (Unordered a b)) Nothing
+                      (arithHint a b) (explainBase ++ "IDR-T0001.adoc") orig
+    -- A literal at a type with no literal implementation. The roles are sound
+    -- by construction: the goal `FromString T` names the expected type T.
+    build orig e@(CantSolveGoal fc gam env g _)
+        = do setCtxt gam
+             let (_ ** (env', g')) = dropEnv env g
+             goal <- showTerm env' g'
+             case literalGoal goal of
+                  Just (kind, iface, ty) =>
+                    pure $ MkDiagnostic "IDR-L0001" "literal at the wrong type" (toSpan file fc)
+                             ("A " ++ kind ++ " literal is used where a value of type `" ++ ty ++ "` is needed.")
+                             ("A " ++ kind ++ " literal can stand for any type that has a `" ++ iface
+                                ++ "` implementation; `" ++ ty ++ "` has none, so the literal cannot be a `" ++ ty ++ "`.")
+                             (Just (Roles ("a " ++ kind ++ " literal") ty)) Nothing
+                             (literalHint kind ty) (explainBase ++ "IDR-L0001.adoc") orig
+                  Nothing => fallback orig e
+    -- An overloaded name where every meaning failed. Show the meaning whose
+    -- failure covers the widest span: the others failed on an argument, so they
+    -- did not even accept the input. A heuristic; it says so.
+    build orig e@(AllFailed alts)
+        = case widest alts of
+               Just (n, inner) =>
+                 do d <- build orig (unwrap inner)
+                    let others = length alts `minus` 1
+                    pure ({ headline := "This name has " ++ show (length alts) ++ " meanings here, and none fits. The closest, `"
+                                        ++ maybe "?" show n ++ "`, fails: " ++ d.headline
+                          , suggestions $= (++ [MkSuggestion Possible
+                                ("the other " ++ show others ++ " meaning(s) failed on an argument, so they are not shown; the original text lists them")]) } d)
+               Nothing => fallback orig e
+    build orig e = fallback orig e

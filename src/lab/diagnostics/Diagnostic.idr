@@ -8,6 +8,7 @@
 module Diagnostic
 
 import Data.List
+import Data.Maybe
 import Data.String
 
 %default total
@@ -76,14 +77,29 @@ renderSuggestion : Suggestion -> String
 renderSuggestion (MkSuggestion Confident t) = "  try:   " ++ t
 renderSuggestion (MkSuggestion Possible t)  = "  maybe: " ++ t
 
-||| The human renderer. Layout, in order: code and title; location; what went
-||| wrong; the two types aligned; the part that differs; why; suggestions; link.
+||| The source line a span starts on, with a caret line under the span (or to
+||| the end of the line when the span runs on). Empty if the line is not there.
+snippet : List String -> Span -> List String
+snippet src s
+    = case drop (cast (s.line - 1)) src of
+           (l :: _) =>
+             let num = show s.line
+                 gutter = replicate (length num) ' '
+                 width = if s.endLine == s.line then max 1 (s.endCol - s.col) else max 1 (cast (length l) - s.col + 1)
+             in [ "   " ++ gutter ++ " |"
+                , "   " ++ num ++ " | " ++ l
+                , "   " ++ gutter ++ " | " ++ replicate (cast (s.col - 1)) ' ' ++ replicate (cast width) '^' ]
+           [] => []
+
+||| The human renderer. Layout, in order: code and title; location; the source
+||| line with the span underlined; what went wrong; the two types aligned; the
+||| part that differs; why; suggestions; link. `src` is the file's lines, if read.
 export
-renderText : Diagnostic -> String
-renderText d
+renderText : (src : List String) -> Diagnostic -> String
+renderText src d
     = unlines $
         [ "error[" ++ d.code ++ "]: " ++ d.title ]
-     ++ maybe [] (\s => ["  --> " ++ renderSpan s]) d.span
+     ++ maybe [] (\s => ("  --> " ++ renderSpan s) :: snippet src s) d.span
      ++ [ "", "  " ++ d.headline ]
      ++ maybe [] (\s => "" :: renderSides "    " s) d.sides
      ++ maybe [] (\s => "" :: "  They first differ here:" :: renderSides "    " s) d.focus

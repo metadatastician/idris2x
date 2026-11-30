@@ -1,0 +1,16 @@
+error[IDR-L0001]: literal at the wrong type
+  --> C02StringChar.idr:8:11
+     |
+   8 | initial = "J"
+     |           ^^^
+
+  A string literal is used where a value of type `Char` is needed.
+
+    expected: Char
+       given: a string literal
+
+  why: A string literal can stand for any type that has a `FromString` implementation; `Char` has none, so the literal cannot be a `Char`.
+
+  try:   a Char is written in single quotes: `'J'`, not `"J"`
+
+  explain: https://github.com/metadatastician/idris2x/blob/main/docs/dx/compiler-errors/explain/IDR-L0001.adoc

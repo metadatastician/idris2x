@@ -4,6 +4,6 @@
 
 Status: lab prototype (idris2x).
 
-The prototype structures two classes of error so far (IDR-T0001, IDR-N0001). Every other error is passed through with
+The prototype structures three classes of error so far (IDR-T0001, IDR-L0001, IDR-N0001). Every other error is passed through with
 the stock Idris 2 text unchanged, under this code, so that nothing is hidden or reworded without a test. Seeing this
 code is not a fault in your program's diagnosis; it means this class has not been given a structured form yet.

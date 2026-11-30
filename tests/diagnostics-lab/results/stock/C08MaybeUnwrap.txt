@@ -1,0 +1,15 @@
+1/1: Building C08MaybeUnwrap (C08MaybeUnwrap.idr)
+Error: While processing right hand side of firstPlusOne. When unifying:
+    Maybe Nat
+and:
+    Nat
+Mismatch between: Maybe Nat and Nat.
+
+C08MaybeUnwrap:13:19--13:34
+ 09 | safeHead (x :: _) = Just x
+ 10 | 
+ 11 | total
+ 12 | firstPlusOne : List Nat -> Nat
+ 13 | firstPlusOne xs = safeHead xs + 1
+                        ^^^^^^^^^^^^^^^
+

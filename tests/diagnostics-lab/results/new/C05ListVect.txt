@@ -1,0 +1,16 @@
+error[IDR-T0001]: type mismatch
+  --> C05ListVect.idr:10:10
+      |
+   10 | toV xs = xs
+      |          ^^
+
+  This expression does not have the type this place needs.
+
+    expected: Vect (length xs) a
+       given: List a
+
+  why: The value here has one type, but the place it is used needs another, and Idris found no way to make them the same.
+
+  try:   convert the List with `fromList` (from Data.Vect)
+
+  explain: https://github.com/metadatastician/idris2x/blob/main/docs/dx/compiler-errors/explain/IDR-T0001.adoc

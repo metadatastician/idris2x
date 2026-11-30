@@ -1,0 +1,44 @@
+1/1: Building C01NatInteger (C01NatInteger.idr)
+Error: While processing right hand side of count. Sorry, I can't find any elaboration which works. All errors:
+If Prelude.List.length: When unifying:
+    Nat
+and:
+    Integer
+Mismatch between: Nat and Integer.
+
+C01NatInteger:8:12--8:21
+ 4 | 
+ 5 | -- A length (Nat) used where an Integer is wanted.
+ 6 | total
+ 7 | count : List a -> Integer
+ 8 | count xs = length xs
+                ^^^^^^^^^
+
+If Prelude.SnocList.length: When unifying:
+    List a
+and:
+    SnocList ?a
+Mismatch between: List a and SnocList ?a.
+
+C01NatInteger:8:19--8:21
+ 4 | 
+ 5 | -- A length (Nat) used where an Integer is wanted.
+ 6 | total
+ 7 | count : List a -> Integer
+ 8 | count xs = length xs
+                       ^^
+
+If Prelude.String.length: When unifying:
+    List a
+and:
+    String
+Mismatch between: List a and String.
+
+C01NatInteger:8:19--8:21
+ 4 | 
+ 5 | -- A length (Nat) used where an Integer is wanted.
+ 6 | total
+ 7 | count : List a -> Integer
+ 8 | count xs = length xs
+                       ^^
+

@@ -1,0 +1,15 @@
+1/1: Building C05ListVect (C05ListVect.idr)
+Error: While processing right hand side of toV. When unifying:
+    List a
+and:
+    Vect (length xs) a
+Mismatch between: List a and Vect (length xs) a.
+
+C05ListVect:10:10--10:12
+ 06 | 
+ 07 | -- A List returned where a Vect is promised.
+ 08 | total
+ 09 | toV : (xs : List a) -> Vect (length xs) a
+ 10 | toV xs = xs
+               ^^
+

@@ -1,0 +1,16 @@
+error[IDR-L0001]: literal at the wrong type
+  --> C07ReturnIO.idr:7:8
+     |
+   7 | main = "done"
+     |        ^^^^^^
+
+  A string literal is used where a value of type `IO ()` is needed.
+
+    expected: IO ()
+       given: a string literal
+
+  why: A string literal can stand for any type that has a `FromString` implementation; `IO ()` has none, so the literal cannot be a `IO ()`.
+
+  try:   an IO action is needed: print the text with `putStrLn "..."`, or return a value with `pure`
+
+  explain: https://github.com/metadatastician/idris2x/blob/main/docs/dx/compiler-errors/explain/IDR-L0001.adoc
