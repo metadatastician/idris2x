@@ -9,8 +9,8 @@
 # Add, rename or remove a drill in chaos.sh and change this file in the same commit; that is the announcement.
 # Format: "ID" (must pass) or "ID XFAIL" (must fail). No check is XFAIL today: the one known upstream failure, the
 # unicode_paths canary, is guarded one level down, by tests/canaries/expected-fail.txt and tests/canaries/run.sh, whose
-# [XPASS] verdict makes the T14 canaries check below fail. Generated from a clean run (130 checks); both runs must
-# match.
+# [XPASS] verdict makes the T14 canaries check below fail. Generated from a clean run (130 checks); the T14 Sudoku
+# check added with #33 makes 131. Both runs must match.
 T0/dx-golden-every-rendered-message-matches-docs-dx-error-catalogue-rendered-adoc
 T0/no-lock-file-e-pin-not-found
 T0/exact-text-no-lock
@@ -109,6 +109,7 @@ T14/exec-idris2-version
 T14/selftest-chez-codegen-relocatable-artifact-refc
 T14/canaries-tests-canaries-run-sh-on-the-installed-capsule-known-failures-allowed-xpass-not
 T14/unicode-paths-is-reported-xfail-a-known-upstream-bug-not-xpass
+T14/4x4-sudoku-compiled-package-agrees-with-independent-oracle
 T15/exec-works-from-spaced-store
 T15/selftest-compiled-program-breaks-shebang-e-probe-codegen-with-fix-hint
 T15/exact-text-path-has-spaces-names-the-cause-and-a-fix

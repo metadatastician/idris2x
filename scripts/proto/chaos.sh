@@ -229,6 +229,9 @@ if [ -n "$IDRIS2_PREFIX" ]; then section "T14 idris2 canaries (space-free cache)
   t "canaries: tests/canaries/run.sh on the installed capsule (known failures allowed, XPASS not)" 0 "$P/../../tests/canaries/run.sh" "$IDRIS2X_CACHE/store/sha256-$DIG"
   sed 's/^/        /' "$W/out.txt"
   assert "  unicode_paths is reported XFAIL (a known upstream bug), not XPASS" grep -q '^\[XFAIL\] unicode_paths' "$W/out.txt"
+  # An Idris 2 package built by the installed capsule, checked against an oracle that shares no code with it (awk).
+  t "4x4 Sudoku: compiled package agrees with independent oracle" 0 bash "$P/../../tests/e2e/sudoku/check.sh" "$X"
+  sed 's/^/        /' "$W/out.txt"
   section "T15 documented limitation: compiled programs vs spaces in the store path"; fresh "t15 with spaces"; pin; "$X" install --locked >/dev/null 2>&1
   t "exec works from spaced store"   0 "$X" exec -- idris2 --version
   t "selftest: compiled program breaks (shebang) -> E-PROBE-CODEGEN with fix hint" 17 "$X" selftest
