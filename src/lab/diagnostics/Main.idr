@@ -32,7 +32,7 @@ import System.File
 import Diagnostic
 import FromError
 
-%default covering
+%default total
 
 data OutMode = Text | JSON
 
@@ -44,6 +44,7 @@ setup
          addPkgDir "prelude" anyBounds
          addPkgDir "base" anyBounds
 
+covering
 check : OutMode -> String -> Core Bool
 check mode file
     = do c <- newRef Ctxt !initDefs
@@ -69,6 +70,7 @@ check mode file
     render src Text d = renderText src d
     render _ JSON d = renderJSON d ++ "\n"
 
+covering
 main : IO ()
 main = do
   args <- getArgs
@@ -78,6 +80,7 @@ main = do
        _ => do putStrLn "usage: idris2-diag [--json] FILE.idr"
                exitWith (ExitFailure 2)
   where
+    covering
     go : OutMode -> String -> IO ()
     go m f = coreRun (check m f)
                (\err => do putStrLn ("idris2-diag: internal failure: " ++ show err)

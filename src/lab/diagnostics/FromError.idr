@@ -27,13 +27,14 @@ import Data.String
 
 import Diagnostic
 
-%default covering
+%default total
 
 explainBase : String
 explainBase = "https://github.com/metadatastician/idris2x/blob/main/docs/dx/compiler-errors/explain/"
 
 ||| Render a term the way the stock printer does (normalise holes, resugar),
 ||| but as one line of plain text.
+covering
 showTerm : {vars : _} -> {auto c : Ref Ctxt Defs} -> {auto s : Ref Syn SyntaxInfo} ->
            Env Term vars -> Term vars -> Core String
 showTerm env tm
@@ -47,6 +48,7 @@ toSpan file fc
     = do (_, (sl, sc), (el, ec)) <- isNonEmptyFC fc
          pure (MkSpan file (sl + 1) (sc + 1) (el + 1) (ec + 1))
 
+covering
 stockText : {auto c : Ref Ctxt Defs} -> {auto s : Ref Syn SyntaxInfo} ->
             {auto o : Ref ROpts REPLOpts} -> Error -> Core String
 stockText err
@@ -107,12 +109,8 @@ whyFor g e
 ||| Suggestions from the two whole types and the part that differs.
 suggestFor : (given, expected : String) -> (fg, fe : String) -> List Suggestion
 suggestFor g e fg fe
-    = nub' $ concatMap rule (the (List (String, String)) [(g, e), (fg, fe)])
+    = nubBy (\a, b => a.text == b.text) $ concatMap rule (the (List (String, String)) [(g, e), (fg, fe)])
   where
-    nub' : List Suggestion -> List Suggestion
-    nub' [] = []
-    nub' (x :: xs) = x :: nub' (filter (\y => y.text /= x.text) xs)
-
     rule : (String, String) -> List Suggestion
     rule (a, b)
       = case (headOf a, headOf b) of
@@ -207,6 +205,7 @@ unwrap (InRHS _ _ e) = unwrap e
 unwrap e = e
 
 ||| The innermost pair of types in a chain of unification errors.
+covering
 innermost : {auto c : Ref Ctxt Defs} -> {auto s : Ref Syn SyntaxInfo} ->
             Error -> Core (Maybe (String, String))
 innermost (WhenUnifying _ gam env x y inner)
@@ -230,6 +229,7 @@ orient g e a b
       else Unordered a b
 
 export
+covering
 toDiagnostic : {auto c : Ref Ctxt Defs} -> {auto s : Ref Syn SyntaxInfo} ->
                {auto o : Ref ROpts REPLOpts} ->
                (file : String) -> Error -> Core Diagnostic
@@ -249,6 +249,7 @@ toDiagnostic file err
                    "This class of error is passed through unchanged; see the original text."
                    Nothing Nothing [] (explainBase ++ "IDR-X0000.adoc") orig
 
+    covering
     build : String -> Error -> Core Diagnostic
     -- ASSUMPTION A1 (checked on the corpus, not proven): the outermost
     -- WhenUnifying raised by `checkExp` carries (given, expected), in that order
