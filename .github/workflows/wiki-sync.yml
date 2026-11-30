@@ -18,7 +18,8 @@ on:
     branches: [main]
     paths: ['docs/wikis/**', 'src/errors/errors.toml', 'src/definitions/targets.toml', 'scripts/**']
   pull_request:
-    paths: ['docs/wikis/**', 'docs/dx/**', 'docs/runbooks/**', 'src/errors/errors.toml', 'src/definitions/targets.toml', 'scripts/**', '.github/ISSUE_TEMPLATE/**', '.github/workflows/wiki-sync.yml']
+    # src/**, tools/** and Cargo.* since ADR 0015: the complexity budget must run on a change to Rust code alone.
+    paths: ['docs/wikis/**', 'docs/dx/**', 'docs/runbooks/**', 'src/**', 'tools/**', 'Cargo.toml', 'Cargo.lock', 'scripts/**', 'tests/launcher_budget_test.sh', '.github/ISSUE_TEMPLATE/**', '.github/workflows/wiki-sync.yml']
   workflow_dispatch:
   schedule:
     - cron: "17 6 * * 1"   # weekly: advice whose review date has passed must fail even when nothing changed
@@ -33,7 +34,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15   # 10 before ADR 0015; installing rust-code-analysis-cli took 53 s on 4 cores here (2026-11-30)
     permissions:
       contents: read
     steps:
@@ -47,6 +48,13 @@ jobs:
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch -q --depth 1 origin "$GITHUB_SHA"
           git checkout -q FETCH_HEAD
+      - name: Install rust-code-analysis-cli at the version ADR 0015 pins
+        working-directory: src
+        run: |
+          set -euo pipefail
+          v=$(awk -F'"' '/^rca_version/ { print $2 }' src/definitions/budget.toml)
+          [ -n "$v" ] || { echo "::error::src/definitions/budget.toml names no rca_version"; exit 1; }
+          cargo install --locked --version "$v" rust-code-analysis-cli
       - name: Check generated sources are current
         working-directory: src
         run: |
@@ -58,7 +66,8 @@ jobs:
           scripts/gen-errors-rs.sh --check          # src/errors_gen.rs, the launcher's message table, vs errors.toml
           cargo build --locked --quiet
           IDRIS2X_BIN=target/debug/idris2x scripts/proto/dx-golden.sh --check   # the Rust launcher renders the same bytes
-          bash scripts/check-launcher-loc.sh        # the launcher stays under 2,000 lines of our own code
+          bash scripts/check-launcher-budget.sh     # ADR 0015: logical lines and cognitive complexity within budget
+          bash tests/launcher_budget_test.sh        # the budget check refuses what it must
           bash scripts/check-msg-negatives.sh       # each compile_fail doctest in src/msg.rs fails for its stated reason
           bash scripts/check-advice-review.sh       # advice entries past their review date fail
 
