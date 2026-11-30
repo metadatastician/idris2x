@@ -6,7 +6,7 @@
 //! terminal, or with `--yes`. gc touches only names idris2x writes, each under its capsule's lock.
 
 use crate::capsule::meta;
-use crate::msg::{advice, clean, out, Advice, R};
+use crate::msg::{advice, clean, is_digest, out, Advice, R};
 use crate::store::{cache, write_failed};
 use std::fs::{self, File, TryLockError::WouldBlock};
 use std::io::IsTerminal;
@@ -16,8 +16,7 @@ use std::time::{Duration, SystemTime};
 /// The digest in a name idris2x writes, `<pre><64 hex><post>`, or nothing for any other name.
 fn digest(name: &str, pre: &str, post: &str) -> Option<String> {
     let d = name.strip_prefix(pre)?.strip_suffix(post)?;
-    let hex = |b: u8| matches!(b, b'0'..=b'9' | b'a'..=b'f');
-    (d.len() == 64 && d.bytes().all(hex)).then(|| d.into())
+    is_digest(d).then(|| d.into())
 }
 /// Remove `p` (a file or a tree) under the lock of capsule `d`. False if an install holds that lock now.
 fn remove(c: &Path, d: Option<&str>, p: &Path) -> R<bool> {

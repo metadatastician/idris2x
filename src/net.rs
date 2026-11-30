@@ -9,6 +9,7 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::Path;
 use std::time::Duration;
+use ureq::http::Uri;
 
 /// A failed copy: reading the source, or writing the destination.
 pub enum Io {
@@ -36,31 +37,26 @@ pub fn pump(r: &mut impl Read, w: &mut impl Write) -> Result<(), Io> {
 
 /// https to any host, or plain http to this machine only. The host is the one the request goes to, and an address
 /// with a user part (`user@host`) is refused, so `http://localhost:80@example.org/` is not local.
-fn allowed(u: &str) -> bool {
-    let Ok(u) = u.parse::<ureq::http::Uri>() else {
-        return false;
-    };
-    let Some(a) = u.authority().filter(|a| !a.as_str().contains('@')) else {
-        return false;
-    };
-    match u.scheme_str() {
-        Some("https") => true,
-        Some("http") => matches!(a.host(), "127.0.0.1" | "localhost" | "[::1]"),
-        _ => false,
+fn checked_uri(u: &str) -> Result<Uri, &'static str> {
+    let uri: Uri = u.parse().map_err(|_| REFUSED)?;
+    let authority = uri.authority().filter(|a| !a.as_str().contains('@')).ok_or(REFUSED)?;
+    match uri.scheme_str() {
+        Some("https") => Ok(uri),
+        Some("http") if matches!(authority.host(), "127.0.0.1" | "localhost" | "[::1]") => Ok(uri),
+        _ => Err(REFUSED),
     }
 }
 
-/// A GET whose every hop obeys `allowed`: an https address may redirect only to https, and a local http one may not
-/// redirect at all.
-fn hop(agent: &ureq::Agent, u: &str) -> ureq::RequestBuilder<ureq::typestate::WithoutBody> {
-    // The scheme as `allowed` reads it, so HTTPS://… is the same address as https://….
-    let https = u.parse::<ureq::http::Uri>().is_ok_and(|u| u.scheme_str() == Some("https"));
-    agent.get(u).config().https_only(https).max_redirects(if https { 10 } else { 0 }).build()
+/// An https GET may redirect only to https. A local http GET may not redirect.
+fn hop(agent: &ureq::Agent, uri: Uri) -> ureq::RequestBuilder<ureq::typestate::WithoutBody> {
+    let https = uri.scheme_str() == Some("https");
+    agent.get(uri).config().https_only(https).max_redirects(if https { 10 } else { 0 }).build()
 }
 /// One GET into `out`, resuming what is there. The body may not exceed what the lock says the file holds.
 fn get(agent: &ureq::Agent, out: &Path, u: &str, size: u64) -> Result<(), Io> {
+    let uri = checked_uri(u).map_err(|e| Io::Read(io::Error::other(e)))?;
     let have = fs::metadata(out).map_or(0, |m| m.len());
-    let mut req = hop(agent, u);
+    let mut req = hop(agent, uri);
     if have > 0 {
         req = req.header("Range", format!("bytes={have}-"));
     }
@@ -99,10 +95,8 @@ fn agent(secs: u64, whole: bool, stall: Duration) -> ureq::Agent {
 /// doctor's mirror check: one HEAD request, nothing downloaded. The milliseconds it took, or why it failed.
 pub fn head(u: &str) -> Result<u128, String> {
     let t0 = std::time::Instant::now();
-    if !allowed(u) {
-        return Err(REFUSED.into());
-    }
-    let r = agent(5, true, Duration::from_secs(5)).head(u).call();
+    let uri = checked_uri(u)?;
+    let r = agent(5, true, Duration::from_secs(5)).head(uri).call();
     r.map(|_| t0.elapsed().as_millis()).map_err(|e| e.to_string())
 }
 
@@ -117,13 +111,7 @@ pub fn fetch(
 ) -> Result<String, Lost> {
     let (agent, mut tried) = (agent(10, false, stall), vec![]);
     for u in urls {
-        let once = || {
-            if allowed(u) {
-                get(&agent, out, u, size)
-            } else {
-                Err(Io::Read(io::Error::other(REFUSED)))
-            }
-        };
+        let once = || get(&agent, out, u, size);
         // A resume or a transfer that broke off is tried once more from the start.
         let got = once().or_else(|e| match e {
             Io::Read(_) if out.exists() => {
@@ -157,10 +145,8 @@ pub fn logged(log: &Path, line: &str) {
 /// and redirected only as `hop` allows.
 pub fn doc(u: &str) -> Result<Vec<u8>, String> {
     let e = |e: ureq::Error| format!("{u}: {e}");
-    if !allowed(u) {
-        return Err(format!("{u}: {REFUSED}"));
-    }
-    let r = hop(&agent(30, true, Duration::from_secs(30)), u).call().map_err(e)?;
+    let uri = checked_uri(u).map_err(|e| format!("{u}: {e}"))?;
+    let r = hop(&agent(30, true, Duration::from_secs(30)), uri).call().map_err(e)?;
     if r.status() != 200 {
         return Err(format!("{u}: refused: answer {} is not the document", r.status()));
     }

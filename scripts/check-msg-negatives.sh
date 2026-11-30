@@ -8,7 +8,7 @@
 set -euo pipefail
 R=$(cd "$(dirname "$0")/.." && pwd); W="$R/target/msg-negatives"
 rm -rf "$W"; mkdir -p "$W/src/bin"
-printf '[package]\nname = "msg-negatives"\nversion = "0.0.0"\nedition = "2021"\n[dependencies]\nidris2x = { path = "%s" }\n' "$R" > "$W/Cargo.toml"
+printf '[workspace]\n[package]\nname = "msg-negatives"\nversion = "0.0.0"\nedition = "2021"\n[dependencies]\nidris2x = { path = "%s" }\n' "$R" > "$W/Cargo.toml"
 echo 'fn main() {}' > "$W/src/main.rs"
 awk -v d="$W/src/bin" '
 /^\/\/! ```compile_fail,E[0-9]+$/ { n++; c=$0; sub(/.*compile_fail,/, "", c); f=d "/n" n "_" c ".rs"; print "fn main() {" > f; inb=1; next }
@@ -27,7 +27,7 @@ done
 M="$W/mutant"; mkdir -p "$M/crate" "$M/src/bin"; cp -r "$R/Cargo.toml" "$R/src" "$R/benches" "$M/crate/"
 sed -i 's/^    impl InFix for Checked {}$/&\n    impl InFix for Channel {}\n    impl InProse for Channel {}/' "$M/crate/src/msg.rs"
 grep -q 'impl InProse for Channel {}' "$M/crate/src/msg.rs" || { echo "FAIL mutant: the policy table in src/msg.rs moved; update this script" >&2; exit 1; }
-printf '[package]\nname = "msg-mutant"\nversion = "0.0.0"\nedition = "2021"\n[dependencies]\nidris2x = { path = "crate" }\n' > "$M/Cargo.toml"
+printf '[workspace]\nexclude = ["crate"]\n[package]\nname = "msg-mutant"\nversion = "0.0.0"\nedition = "2021"\n[dependencies]\nidris2x = { path = "crate" }\n' > "$M/Cargo.toml"
 echo 'fn main() {}' > "$M/src/main.rs"
 mapfile -t negs < <(grep -l 'idris2x::msg::channel(' "$W"/src/bin/*.rs || true)
 [ "${#negs[@]}" = 2 ] || { echo "FAIL mutant: want 2 channel negatives in src/msg.rs, found: ${negs[*]:-none}" >&2; exit 1; }

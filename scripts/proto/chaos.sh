@@ -205,16 +205,18 @@ t "modified store entry -> E-HASH-MISMATCH" 11 "$X" verify
 says "  exact text: store-modified"  E-HASH-MISMATCH store-modified digest="sha256:$DIG" dir="$IDRIS2X_CACHE/store/sha256-$DIG"
 t "the printed fix command repairs it" 0 bash -c "$(IDRIS2X_JSON=1 "$X" verify 2>&1 | jq -r .fix.command | sed "s|idris2x |'$X' |")"
 t "verify passes after the fix"      0 "$X" verify
-HOSTILE="$W/h'; touch '$W/pwned'; echo '"; mkdir -p "$HOSTILE"
+HOSTILE="$W/h'; touch '$W/pwned'; echo '"; mkdir -p "$HOSTILE"; touch "$HOSTILE/kept"
 FIXCMD=$("$X" __render json E-HASH-MISMATCH store-modified digest="sha256:$DIG" dir="$HOSTILE" | jq -r .fix.command)
-t "a fix command built from a hostile path runs as one rm, nothing more" 0 bash -c "${FIXCMD% && *}"
-assert "  the path's embedded command did not run, and the directory is gone" test ! -e "$W/pwned" -a ! -e "$HOSTILE"
-assert "  a path with a space is quoted in the fix command" test "$("$X" __render json E-HASH-MISMATCH store-modified digest=d dir="/a b/c" | jq -r .fix.command)" = "rm -rf '/a b/c' && idris2x install --locked"
+t "a fix command built from a hostile path moves only the intended directory" 0 bash -c "${FIXCMD% && *}"
+assert "  the path's embedded command did not run, and the directory is gone" test ! -e "$W/pwned" -a ! -e "$HOSTILE" -a -f "$HOSTILE".backup.*/*/kept
+assert "  a path with a space is quoted in the fix command" test "$("$X" __render json E-HASH-MISMATCH store-modified digest=d dir="/a b/c" | jq -r .fix.command)" = "mv -- '/a b/c' \"\$(mktemp -d -- '/a b/c'.backup.XXXXXXXX)\" && idris2x install --locked"
 
 
 if [ -n "$IDRIS2_PREFIX" ]; then echo "== T14 idris2 canaries (space-free cache)"; fresh t14; pin; "$X" install --locked >/dev/null 2>&1
   t "exec -- idris2 --version"       0 "$X" exec -- idris2 --version
   t "selftest (chez_codegen, relocatable_artifact, refc)" 0 "$X" selftest
+  sed 's/^/        /' "$W/out.txt"
+  t "4x4 Sudoku: compiled package agrees with independent oracle" 0 python3 "$P/../../tests/e2e/sudoku/check.py" "$X"
   sed 's/^/        /' "$W/out.txt"
   echo "== T15 documented limitation: compiled programs vs spaces in the store path"; fresh "t15 with spaces"; pin; "$X" install --locked >/dev/null 2>&1
   t "exec works from spaced store"   0 "$X" exec -- idris2 --version

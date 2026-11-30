@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MPL-2.0
+set -eu
+cd -- "$(dirname -- "$0")"
+
+# The private preview supplies the launcher, lock and archive together.
+if [[ ! -x ./idris2x ]]; then
+  printf '%s\n' 'This folder needs the idris2x launcher.' \
+    'Open the prepared first-square folder from your maintainer and run ./draw there.' \
+    'To assemble a preview from source, see docs/QUICKSTART.adoc in the idris2x repository.' >&2
+  exit 1
+fi
+export IDRIS2X_LOCK="$PWD/idris2x.lock" IDRIS2X_OFFLINE=1
+# Use a preview-specific cache by default. Honor an explicit operator override.
+if [[ -z ${IDRIS2X_CACHE+x} && -n ${XDG_CACHE_HOME:-${HOME:-}} ]]; then
+  export IDRIS2X_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/idris2x-first-square"
+fi
+./idris2x install --locked --from capsule.tar.gz >/dev/null
+
+# Idris 2 0.7.0 can exit successfully without producing a program. Build into
+# a fresh ASCII path so a failed edit cannot run an earlier drawing.
+work=$(mktemp -d /tmp/idris2x-square.XXXXXXXX)
+trap 'rm -rf -- "$work"' EXIT
+./idris2x exec --locked -- idris2 --build-dir "$work/build" \
+  --output-dir "$work/exec" -o square Square.idr </dev/null || {
+  status=$?
+  printf '%s\n' 'If the error points to your edit, undo it in Square.idr, save, and run ./draw again.' >&2
+  exit "$status"
+}
+program="$work/exec/square_app/square.so"
+if [[ ! -s "$program" ]]; then
+  printf '%s\n' 'Idris did not build the square. Check the messages above.' \
+    'If you just edited Square.idr, undo the last change, save, and run ./draw again.' >&2
+  exit 1
+fi
+
+# Use the pinned Chez directly. The generated shell script can misread paths
+# containing spaces, including a cache under a home directory with spaces.
+stop_draw() {
+  local status=$1 child=${!:-}
+  trap '' INT TERM HUP
+  if [[ -n "$child" ]]; then
+    kill -TERM "$child" 2>/dev/null || true
+    wait "$child" 2>/dev/null || true
+  fi
+  exit "$status"
+}
+trap 'stop_draw 130' INT
+trap 'stop_draw 143' TERM
+trap 'stop_draw 129' HUP
+./idris2x exec --locked -- chez --program "$program" <&0 &
+wait "$!"

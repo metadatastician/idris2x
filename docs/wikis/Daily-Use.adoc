@@ -42,3 +42,42 @@ idris2x -p idris2@0.8.0 -- idris2 --check src/Proof.idr
 eval "$(idris2x env)"            # exports IDRIS2_PREFIX, CHEZ, PATH, ... for this shell only
 idris2x env --json                # the same, for tools
 ----
+
+== Install a library with the private-preview Rust launcher
+
+In the library project, run `idris2x exec --locked -- idris2 --install library.ipkg`.
+A second project using the same cache and capsule digest can name the library in
+its package dependencies and build with `idris2x exec --locked -- idris2 --build app.ipkg`.
+The compiler's writable prefix is `<cache>/packages/sha256-<digest>`. Its stock
+packages, data and support libraries come from the capsule. Idris resolves
+project-local and installed packages using its own version-selection rules.
+The lock pins the toolchain. Record user package versions and sources separately.
+
+Use a separate `IDRIS2X_CACHE` for independent CI jobs or a disposable package
+installation. The default compiler environment ignores a caller's `IDRIS2_PREFIX`
+and `DESTDIR`. The package prefix remains managed with `--inherit-env`, which
+allows explicit extra search paths and the caller's packaging environment.
+
+== Check an installation against its archive
+
+`idris2x verify` checks the installed checksum list and runs startup probes.
+For a complete comparison, build the separate verifier in the idris2x checkout:
+
+[source,bash]
+----
+cargo build --release --locked -p idris2x-verify
+----
+
+Run `idris2x-verify --from capsule.tar.gz` from the project with its lock,
+using the built executable from `target/release`. Keep the matching archive
+for offline comparisons. The verifier checks its digest against the lock and
+compares the inventory, regular file contents and links. This works for older
+stores as well. The launcher retains no extra archive. Normal compiler runs
+trust the local completed cache. The comparison excludes ownership, timestamps,
+permission bits and the writable package prefix.
+
+If verification finds packages inside an older capsule, keep that store until
+you have rebuilt the packages from their sources in a fresh cache and checked a
+consumer project. Neither check removes user packages. The repair command for
+a listed-file mismatch moves the directory to a backup before reinstalling.
+Close processes using the capsule before repair.

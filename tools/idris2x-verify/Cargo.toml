@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "idris2x-verify"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+license = "MPL-2.0"
+description = "Offline archive-to-store verification for idris2x"
+publish = false
+
+[dependencies]
+idris2x = { path = "../.." }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+ring = "0.17"
+tar = { version = "0.4", default-features = false }

@@ -34,6 +34,9 @@ pub fn setting<T>(
         }),
     }
 }
+pub fn lock_timeout() -> R<u64> {
+    setting("IDRIS2X_LOCK_TIMEOUT", "a whole number of seconds", 600, |v| v.parse().ok())
+}
 pub fn cwd() -> String {
     std::env::current_dir().map_or(".".into(), |d| d.display().to_string())
 }
@@ -155,42 +158,35 @@ pub fn toml(lock: &str) -> R<Option<Toml>> {
 /// Read the lock (IDRIS2X_LOCK, else ./idris2x.lock) and find this machine's capsule in it.
 pub fn resolve() -> R<Pin> {
     let path = path()?;
-    let bad = |e: String| Fail::PinNotFoundUnreadableLock {
-        problem: lock(e).into(),
-        lock: host(&path).into(),
-    };
-    let text = match std::fs::read_to_string(&path) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            return Err(Fail::PinNotFoundNoLock {
-                lock: host(&path).into(),
-                dir: host(cwd()).into(),
-            })
+    let file = || host(&path).into();
+    let bad = |problem| Fail::PinNotFoundUnreadableLock { problem, lock: file() };
+    let text = std::fs::read_to_string(&path).map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => {
+            Fail::PinNotFoundNoLock { lock: file(), dir: host(cwd()).into() }
         }
-        r => r.map_err(|e| bad(e.to_string()))?,
-    };
-    let v: Value = serde_json::from_str(&text).map_err(|e| bad(e.to_string()))?;
+        _ => bad(lock(e.to_string()).into()),
+    })?;
+    let v: Value = serde_json::from_str(&text).map_err(|e| bad(lock(e.to_string()).into()))?;
     match v["schema"].as_u64() {
         Some(1) => {}
         Some(n) if n > 1 => {
             return Err(Fail::ChannelSchemaLockNewer {
-                file: host(&path).into(),
+                file: file(),
                 found: lock(n.to_string()).into(),
                 supports: embedded("1").into(),
                 version: embedded(env!("CARGO_PKG_VERSION")).into(),
             })
         }
         _ => {
-            return Err(Fail::PinNotFoundUnreadableLock {
-                problem: embedded("its schema field is missing or is not a format number").into(),
-                lock: host(&path).into(),
-            })
+            let reason = embedded("its schema field is missing or is not a format number");
+            return Err(bad(reason.into()));
         }
     }
     let t = target()?;
     let malformed = |field: &'static str| Fail::PinNotFoundMalformedLock {
         target: host(&t).into(),
         field: embedded(field).into(),
-        lock: host(&path).into(),
+        lock: file(),
     };
     let s = |x: &Value| lock(x.as_str().unwrap_or_default());
     let version =
@@ -206,7 +202,7 @@ pub fn resolve() -> R<Pin> {
         return Err(Fail::PinNotFoundNoTarget {
             target: host(&t).into(),
             covered: lock(keys.unwrap_or_default().join(", ")).into(),
-            lock: host(&path).into(),
+            lock: file(),
             version: version.into(),
         });
     }

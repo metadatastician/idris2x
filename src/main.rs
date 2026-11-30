@@ -8,25 +8,13 @@ use std::path::Path;
 
 /// The commands this build has, as `usage|description`, for `help` and the usage messages. A command joins this list
 /// in the milestone that builds it, so the binary never offers what it lacks.
-const USAGE: [&str; 11] = [
-    "idris2x pin <version>|resolve a version through the channel and write idris2x.lock",
-    "idris2x install [--locked] [--from <bundle>]|fetch, check and store the pinned capsule",
-    "idris2x exec [--locked] [--inherit-env] [--] <program> <args>|run a program of the pinned capsule, such as idris2",
-    "idris2x run [--locked] [--inherit-env] [--] <chez args>|run the pinned Chez Scheme, as exec -- chez does",
-    "idris2x env [--json]|print the environment the toolchain runs in",
-    "idris2x verify|re-check the installed capsule",
-    "idris2x gc [--keep-last <n>] [--dry-run] [--yes]|remove old capsules",
-    "idris2x fetch -o <bundle>|download the pinned capsule to a file",
-    "idris2x doctor [--json] [--offline]|report on this machine and project",
-    "idris2x selftest|compile and run a test program",
-    "idris2x explain [<id>]|describe an error id",
-];
+const USAGE: &str = include_str!("definitions/commands.txt");
 const COMMANDS: &str =
     "pin, install, exec, run, env, verify, gc, fetch, doctor, selftest, explain, help";
 
 /// The usage line of `command`.
 fn usage(command: &str) -> &'static str {
-    let u = USAGE.iter().find(|u| u.split(' ').nth(1) == Some(command));
+    let u = USAGE.lines().find(|u| u.split(' ').nth(1) == Some(command));
     u.and_then(|u| u.split('|').next()).unwrap_or("idris2x help")
 }
 /// The usage error for a missing value: `what` names it.
@@ -36,31 +24,27 @@ fn missing(command: &'static str, what: &'static str) -> Fail {
 }
 /// The flags after `command`, as (flag, value). `spec` lists each flag the command takes; a flag that takes a value
 /// says what the value is, for the message when it is missing.
-fn flags(
-    rest: &[String],
+fn flags<'a>(
+    rest: &'a [String],
     command: &'static str,
     spec: &[(&str, Option<&'static str>)],
-) -> R<Vec<(String, String)>> {
-    let (mut it, mut got) = (rest.iter(), vec![]);
+) -> R<std::collections::BTreeMap<&'a str, &'a str>> {
+    let mut it = rest.iter();
+    let mut got = std::collections::BTreeMap::new();
     while let Some(w) = it.next() {
         let v = match spec.iter().find(|f| f.0 == w) {
-            Some((_, None)) => String::new(),
-            Some((_, Some(what))) => it.next().ok_or_else(|| missing(command, what))?.clone(),
+            Some((_, None)) => "",
+            Some((_, Some(what))) => it.next().ok_or_else(|| missing(command, what))?.as_str(),
             None => {
                 let (word, usage) = (host(w).into(), embedded(usage(command)).into());
                 let command = embedded(command).into();
                 return Err(Fail::UsageUnknownFlag { word, usage, command });
             }
         };
-        got.push((w.clone(), v));
+        got.insert(w.as_str(), v);
     }
     Ok(got)
 }
-/// The value of `flag`, the last one given.
-fn get<'a>(got: &'a [(String, String)], flag: &str) -> Option<&'a str> {
-    got.iter().rev().find(|p| p.0 == flag).map(|p| p.1.as_str())
-}
-
 fn run(args: &[String]) -> R<()> {
     let rest = args.get(1..).unwrap_or_default();
     match args.first().map(String::as_str) {
@@ -72,7 +56,7 @@ fn run(args: &[String]) -> R<()> {
         Some("install") => {
             let spec = [("--locked", None), ("--from", Some("a bundle file, after --from"))];
             let got = flags(rest, "install", &spec)?;
-            let from = get(&got, "--from");
+            let from = got.get("--from").copied();
             let pin = lock::resolve()?;
             if let Some(f) = from.filter(|f| !Path::new(f).is_file()) {
                 let (path, dir) = (host(f).into(), host(lock::cwd()).into());
@@ -98,7 +82,7 @@ fn run(args: &[String]) -> R<()> {
             };
             run::exec(name, args, inherit)
         }
-        Some("env") => run::env(get(&flags(rest, "env", &[("--json", None)])?, "--json").is_some()),
+        Some("env") => run::env(flags(rest, "env", &[("--json", None)])?.contains_key("--json")),
         Some("verify") => {
             flags(rest, "verify", &[])?;
             store::verify(&lock::resolve()?)
@@ -107,19 +91,19 @@ fn run(args: &[String]) -> R<()> {
             let what = "a whole number, after --keep-last";
             let spec = [("--keep-last", Some(what)), ("--dry-run", None), ("--yes", None)];
             let got = flags(rest, "gc", &spec)?;
-            let keep = get(&got, "--keep-last").map_or(Some(3), |k| k.parse().ok());
-            let (dry, yes) = (get(&got, "--dry-run").is_some(), get(&got, "--yes").is_some());
+            let keep = got.get("--keep-last").map_or(Some(3), |k| k.parse().ok());
+            let (dry, yes) = (got.contains_key("--dry-run"), got.contains_key("--yes"));
             gc::gc(keep.ok_or_else(|| missing("gc", what))?, dry, yes)
         }
         Some("fetch") => {
             let what = "a file to write, after -o";
             let got = flags(rest, "fetch", &[("-o", Some(what))])?;
-            let out = get(&got, "-o").ok_or_else(|| missing("fetch", what))?;
+            let out = got.get("-o").ok_or_else(|| missing("fetch", what))?;
             store::bundle(&lock::resolve()?, Path::new(out))
         }
         Some("doctor") => {
             let got = flags(rest, "doctor", &[("--json", None), ("--offline", None)])?;
-            let (json, offline) = (get(&got, "--json").is_some(), get(&got, "--offline").is_some());
+            let (json, offline) = (got.contains_key("--json"), got.contains_key("--offline"));
             doctor::doctor(json, offline)
         }
         Some("selftest") => {
@@ -130,8 +114,8 @@ fn run(args: &[String]) -> R<()> {
         Some("__render") => msg::render_hook(rest),
         Some("version" | "--version") => msg::out(&format!("{}\n", idris2x::about())),
         Some("help" | "--help" | "-h") => {
-            let row = |u: &&str| u[8..].split_once('|').map(|(c, d)| format!("  {c:<40} {d}\n"));
-            let rows: String = USAGE.iter().filter_map(row).collect();
+            let row = |u: &str| u[8..].split_once('|').map(|(c, d)| format!("  {c:<40} {d}\n"));
+            let rows: String = USAGE.lines().filter_map(row).collect();
             msg::out(&format!("usage: idris2x <command>\n{rows}"))
         }
         w => Err(Fail::UsageUnknownCommand {
@@ -147,10 +131,7 @@ fn main() {
         let at = info
             .location()
             .map_or("an unknown place".into(), |l| format!("{}:{}", l.file(), l.line()));
-        msg::fail(Fail::InternalBug {
-            detail: host(format!("panic at {at}")).into(),
-            version: embedded(env!("CARGO_PKG_VERSION")).into(),
-        })
+        msg::fail(msg::bug(format!("panic at {at}")))
     }));
     // Past a file size limit (ulimit -f) a write must fail with EFBIG and be reported, not kill the
     // launcher silently. A caught signal is reset to its default in a child at exec.

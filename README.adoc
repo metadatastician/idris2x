@@ -31,9 +31,17 @@ designed so that existing pins keep working even if this project is abandoned.
 ====
 *Status: Phase 0 complete, Phase 1 in progress.* The design is pinned in nine ADRs (0004–0012, two still proposed) and was tested on real builds:
 128 chaos checks pass against both the prototype launcher (bash) and the Rust launcher, and 11 of 12 canaries pass, on a real Linux x86_64 capsule.
-The Rust launcher is partly merged and unreleased; the capsule factory CI and published capsules do *not* exist yet. Nothing below the "Planned" line
-is usable today. Unofficial; not affiliated with the Idris 2 or Chez Scheme projects.
+The Rust launcher is available from source. Public launcher and capsule releases are pending.
+Unofficial; not affiliated with the Idris 2 or Chez Scheme projects.
 ====
+
+== Draw your first square
+
+The link:docs/QUICKSTART.adoc[Linux private preview] runs an editable Idris program.
+Open the prepared folder and type `./draw`. Enter a number to resize the square.
+The guide also shows maintainers how to prepare the folder from a trusted pin.
+For an offline comparison of every installed archive member, see the
+link:tools/idris2x-verify/README.adoc[optional archive verifier].
 
 == Why
 
@@ -82,7 +90,7 @@ Full evidence: link:docs/status/PHASE0-REPORT.adoc[Phase 0 report].
 [cols="1,3",options="header"]
 |===
 | You are | Start at
-| A user (developer, student, researcher) | link:https://github.com/metadatastician/idris2x/wiki[Wiki] → Getting started, Install, Uninstall, Troubleshooting
+| A user (developer, student, researcher) | link:docs/QUICKSTART.adoc[Draw your first square] · link:https://github.com/metadatastician/idris2x/wiki[Wiki]
 | A platform maintainer (CI fleets, mirrors, air-gapped labs) | Wiki → Platform maintainers; link:docs/architecture/THREAT-MODEL.adoc[threat model]
 | A contributor | link:CONTRIBUTING.adoc[CONTRIBUTING]; link:docs/decisions/README.adoc[ADRs]; link:scripts/proto/README.adoc[prototype]
 | A theorist | Wiki → Theory: the formal model; link:docs/status/PROOF-STATUS.adoc[proof status]

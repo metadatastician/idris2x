@@ -46,9 +46,7 @@ fn pin_lines(
         let t = format!("{short} is not installed yet; idris2x install installs it");
         say("info", "capsule", t);
     } else if !store::sums(&dir) {
-        let digest = crate::msg::lock(format!("sha256:{}", pin.digest)).into();
-        let dir = host(dir.display().to_string()).into();
-        say("problem", "capsule", brief(&Fail::HashMismatchStoreModified { digest, dir }));
+        say("problem", "capsule", brief(&store::modified(&pin.digest, &dir)));
     } else {
         say("ok", "capsule", format!("{short} is installed and matches its checksums"));
         let iv = meta(&dir, "idris2");

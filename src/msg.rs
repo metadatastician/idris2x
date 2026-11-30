@@ -432,12 +432,11 @@ pub fn render_hook(args: &[String]) -> R<()> {
         return Err(bug("__render needs FORM ID CASE".into()));
     };
     let mut ctx: Vec<(&str, &str)> = vec![];
-    for (k, v) in kv
-        .iter()
-        .map(|a| a.split_once('=').filter(|p| !p.0.is_empty()).ok_or(a))
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|a| bug(format!("__render: not key=value: {a}")))?
-    {
+    for arg in kv {
+        let (k, v) = arg
+            .split_once('=')
+            .filter(|(key, _)| !key.is_empty())
+            .ok_or_else(|| bug(format!("__render: not key=value: {arg}")))?;
         match ctx.iter_mut().find(|p| p.0 == k) {
             Some(p) => p.1 = v,
             None => ctx.push((k, v)),

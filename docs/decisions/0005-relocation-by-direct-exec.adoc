@@ -27,7 +27,8 @@ The launcher performs `execve(<store>/bin/scheme, ["scheme", "--program", "<stor
 [cols="1,2",options="header"]
 |===
 | Variable | Value
-| `IDRIS2_PREFIX` | `<store>` — libraries, support files, `libidris2_support`
+| `IDRIS2_PREFIX` | For compiler execution and `env`, the private-preview Rust launcher uses `<cache>/packages/sha256-<digest>`. Capsule probes and direct Chez execution use `<store>`.
+| `IDRIS2_PACKAGE_PATH`, `IDRIS2_DATA`, `IDRIS2_LIBS` | The compiler can read the capsule's versioned stock packages, support directory and libraries.
 | `CHEZ` | `<store>/bin/scheme` — so the compiler finds Chez when compiling user programs
 | `SCHEMEHEAPDIRS` | `<store>/lib/csv<chez>/%m` — belt and braces; the default executable-relative path already works
 | `IDRIS2_INC_SRC` | `<store>/bin/idris2_app`

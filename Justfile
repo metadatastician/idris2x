@@ -130,14 +130,13 @@ clean-all: clean
 # TEST & QUALITY
 # ═══════════════════════════════════════════════════════════════════════════════
 
-# Run every detected language's tests: `zig build test` covers src/interface/ffi
-# (unit tests in src/main.zig, test/integration_test.zig). It compiles only after
-# `just repo-init` has filled the template tokens, so an un-initialised template
-# fails here loudly instead of reporting a pass over nothing.
+# The Rust provisioner runs all targets. Cargo runs documentation tests separately.
 test: provision::test
+    cargo test --locked --doc
+    cargo test --locked -p idris2x-verify
 
-# Run tests with verbose output
-test-verbose: provision::test
+# Run the same suites as the default test recipe.
+test-verbose: test
 
 # Smoke test
 test-smoke:

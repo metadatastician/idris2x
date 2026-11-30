@@ -6,7 +6,7 @@
 //! tree, run the probes, then one rename (I2: atomic or absent).
 
 use crate::capsule;
-use crate::lock::{setting, Pin};
+use crate::lock::{lock_timeout, setting, Pin};
 use crate::msg::{embedded, hidden, host, lock, note, Fail, R};
 use crate::net::{self, Io, Lost};
 use std::fs::{self, File, OpenOptions};
@@ -153,43 +153,40 @@ fn checked(pin: &Pin, p: &Path, url: Option<String>) -> R<()> {
 
 /// Install this machine's capsule unless it is there already, and return its store path.
 pub fn install(pin: &Pin, from: Option<&Path>) -> R<PathBuf> {
-    let wait =
-        setting("IDRIS2X_LOCK_TIMEOUT", "a whole number of seconds", 600, |v| v.parse().ok())?;
+    let wait = lock_timeout()?;
     let offline = crate::lock::flag("IDRIS2X_OFFLINE")?;
     let (c, d) = (cache()?, &pin.digest);
     let dir = c.join(format!("store/sha256-{d}"));
     if dir.join(".complete").is_file() {
-        return cached(pin, dir);
+        return check_pin(pin, &dir).map(|()| dir);
     }
     for sub in ["locks", "staging", "store"] {
         fs::create_dir_all(c.join(sub))
             .map_err(|_| Fail::StoreIoCannotCreate { path: host(s(&c)).into() })?;
     }
-    let (_held, holder) = hold(
-        &c.join(format!("locks/sha256-{d}.lock")),
-        c.join(format!("locks/sha256-{d}.holder")),
-        wait,
-        |at, who| Fail::LockTimeoutHeld {
-            digest: sha(d),
-            seconds: host(wait.to_string()).into(),
-            lockfile: at,
-            holder: who,
-        },
-    )?;
+    let lockfile = c.join(format!("locks/sha256-{d}.lock"));
+    let timeout = |lockfile, holder| Fail::LockTimeoutHeld {
+        digest: sha(d),
+        seconds: host(wait.to_string()).into(),
+        lockfile,
+        holder,
+    };
+    let (_held, holder) = hold(&lockfile, lockfile.with_extension("holder"), wait, timeout)?;
     // Another process may have finished while this one waited.
     let done = dir.join(".complete").is_file();
-    let r = if done { cached(pin, dir) } else { fill(pin, from, offline, &c, dir) };
+    let r =
+        if done { check_pin(pin, &dir).map(|()| dir) } else { fill(pin, from, offline, &c, dir) };
     _ = fs::remove_file(&holder);
     r
 }
 /// A finished entry is reused only for the pin that installed it: the digest must still name the version in the lock.
-fn cached(pin: &Pin, dir: PathBuf) -> R<PathBuf> {
-    match capsule::holds(&dir, &pin.version) {
-        true => Ok(dir),
+fn check_pin(pin: &Pin, dir: &Path) -> R<()> {
+    match capsule::holds(dir, &pin.version) {
+        true => Ok(()),
         false => Err(Fail::CapsuleInvalidPinMismatch {
             digest: sha(&pin.digest),
             version: pin.version.clone().into(),
-            found: lock(capsule::meta(&dir, "idris2")).into(),
+            found: lock(capsule::meta(dir, "idris2")).into(),
         }),
     }
 }
@@ -224,12 +221,7 @@ fn fill(pin: &Pin, from: Option<&Path>, offline: bool, c: &Path, dir: PathBuf) -
         Ok(()) if !capsule::valid(&stage) => {
             Err(Fail::CapsuleInvalidBadMetadata { digest: sha(d) })
         }
-        Ok(()) if !capsule::holds(&stage, &pin.version) => Err(Fail::CapsuleInvalidPinMismatch {
-            digest: sha(d),
-            version: pin.version.clone().into(),
-            found: lock(capsule::meta(&stage, "idris2")).into(),
-        }),
-        Ok(()) => capsule::probe(&stage),
+        Ok(()) => check_pin(pin, &stage).and_then(|()| capsule::probe(&stage)),
         Err(Bad::Unsafe) => Err(Fail::CapsuleInvalidUnsafePath { digest: sha(d) }),
         // The archive matched its digest and still cannot be read: it is not a capsule.
         Err(Bad::Archive) => Err(Fail::CapsuleInvalidNoMetadata { digest: sha(d) }),
@@ -243,10 +235,7 @@ fn fill(pin: &Pin, from: Option<&Path>, offline: bool, c: &Path, dir: PathBuf) -
         fs::rename(&stage, &dir)
             .map_err(|_| Fail::StoreIoRenameFailed { path: host(s(&dir)).into() })
     });
-    if let Err(f) = moved {
-        _ = fs::remove_dir_all(&stage);
-        return Err(f);
-    }
+    moved.inspect_err(|_| _ = fs::remove_dir_all(&stage))?;
     let done = dir.join(".complete");
     let wrote = fs::write(&done, format!("sha256:{d} {}\n", utc(now())))
         .and_then(|()| File::open(&done)?.sync_all());
@@ -255,6 +244,9 @@ fn fill(pin: &Pin, from: Option<&Path>, offline: bool, c: &Path, dir: PathBuf) -
     Ok(dir)
 }
 
+pub(crate) fn modified(digest: &str, dir: &Path) -> Fail {
+    Fail::HashMismatchStoreModified { digest: sha(digest), dir: host(s(dir)).into() }
+}
 /// `idris2x verify`: the installed capsule still matches its checksum list, and its probes pass.
 pub fn verify(pin: &Pin) -> R<()> {
     let dir = cache()?.join(format!("store/sha256-{}", pin.digest));
@@ -263,13 +255,14 @@ pub fn verify(pin: &Pin) -> R<()> {
     }
     // capsule.json is read again: the entry must still describe what the lock pins, whichever launcher installed it.
     if !sums(&dir) || !capsule::valid(&dir) || !capsule::holds(&dir, &pin.version) {
-        return Err(Fail::HashMismatchStoreModified {
-            digest: sha(&pin.digest),
-            dir: host(s(&dir)).into(),
-        });
+        return Err(modified(&pin.digest, &dir));
     }
     capsule::probe(&dir)?;
-    note(&format!("OK sha256:{} verified ({})", pin.digest, capsule::meta(&dir, "name")));
+    let name = capsule::meta(&dir, "name");
+    note(&format!(
+        "OK sha256:{} verified ({name}): listed file hashes, capsule metadata and startup probes",
+        pin.digest
+    ));
     Ok(())
 }
 /// `idris2x fetch -o FILE`: download the capsule for an air-gapped host, which installs it with --from.

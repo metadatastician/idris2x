@@ -6,35 +6,25 @@
 //! of `msg::channel`, so channel text never reaches the executor (ADR 0012).
 
 use crate::civil;
-use crate::lock::{flag, path, runs, setting, toml, toml_path};
+use crate::lock::{flag, lock_timeout, path, runs, toml, toml_path};
 use crate::msg::{channel, embedded, host, is_digest, is_version, lock, note, Fail, R};
 use crate::net::{doc, logged};
 use crate::store::{cache, hex, hold, now, utc, write_failed};
+use base64::{alphabet, engine::general_purpose, Engine};
 use serde_json::{json, Map, Value};
 use std::{fs, io::Write, path::Path};
 
 /// The release channel's address and signify public key. None until the first release is signed, so for now the
 /// channel must be named in idris2x.toml. No environment variable can name another key.
 const RELEASE: Option<(&str, &str)> = None;
-const B64: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-/// Standard padded base64, or None.
-fn b64(s: &str) -> Option<Vec<u8>> {
-    let s = s.as_bytes();
-    let body = s.strip_suffix(b"==").or(s.strip_suffix(b"=")).unwrap_or(s);
-    let mut out = vec![];
-    for ch in body.chunks(4) {
-        let six = |n: u32, c: &u8| Some(n << 6 | B64.iter().position(|a| a == c)? as u32);
-        let n = ch.iter().try_fold(0, six)? << (6 * (4 - ch.len()));
-        out.extend_from_slice(&n.to_be_bytes()[1..ch.len()]);
-    }
-    s.len().is_multiple_of(4).then_some(out)
-}
 /// signify data: "Ed", an 8-byte key id, then `n` bytes of key or signature, as (key id in hex, bytes). A pre-hashed
 /// "ED" signature is refused.
 fn signify(text: &str, n: usize) -> Option<(String, Vec<u8>)> {
-    let b = b64(text.trim()).filter(|b| b.len() == n + 10 && b.starts_with(b"Ed"))?;
-    Some((hex(&b[2..10]), b[10..].to_vec()))
+    // Historical signify inputs may have unused low bits in the final sextet.
+    let config = general_purpose::PAD.with_decode_allow_trailing_bits(true);
+    let decoder = general_purpose::GeneralPurpose::new(&alphabet::STANDARD, config);
+    let b = decoder.decode(text.trim()).ok()?;
+    (b.len() == n + 10 && b.starts_with(b"Ed")).then(|| (hex(&b[2..10]), b[10..].to_vec()))
 }
 
 /// Is `t` a real time, as RFC 3339 UTC to the second with a four-digit year? Its fields are read as numbers (by
@@ -55,7 +45,7 @@ fn put(p: &Path, b: &[u8]) -> std::io::Result<()> {
     let tmp = p.with_extension(format!("{}.tmp", std::process::id()));
     let with_name =
         |e: std::io::Error| std::io::Error::new(e.kind(), format!("{}: {e}", tmp.display()));
-    let f = fs::OpenOptions::new().write(true).create_new(true).open(&tmp).map_err(with_name)?;
+    let f = fs::File::create_new(&tmp).map_err(with_name)?;
     let w = (&f).write_all(b).and_then(|()| f.sync_all()).and_then(|()| fs::rename(&tmp, p));
     w.inspect_err(|_| _ = fs::remove_file(&tmp))
 }
@@ -63,8 +53,7 @@ fn put(p: &Path, b: &[u8]) -> std::io::Result<()> {
 /// `idris2x pin <version>`: resolve `ver` through the channel and write idris2x.lock for every target it lists.
 pub fn pin(ver: &str) -> R<()> {
     let lf = path()?;
-    let wait =
-        setting("IDRIS2X_LOCK_TIMEOUT", "a whole number of seconds", 600, |v| v.parse().ok())?;
+    let wait = lock_timeout()?;
     let tf = toml_path(&lf);
     // The channel idris2x.toml names, or the built-in one. A pin of another version than idris2x.toml asks for is
     // refused: install would refuse the lock it wrote (I1).
@@ -84,8 +73,10 @@ pub fn pin(ver: &str) -> R<()> {
     let what = "the key in idris2x.toml is not a signify Ed25519 public key";
     let (kid, pk) = signify(&key, 32).ok_or_else(|| malformed(what, tf.clone()))?;
     let (c, offline, sig_url) = (cache()?, flag("IDRIS2X_OFFLINE")?, format!("{url}.sig"));
-    let id = hex(ring::digest::digest(&ring::digest::SHA256, url.as_bytes()).as_ref());
-    let (m, log) = (c.join(format!("manifests/{}.sig", &id[..16])), c.join("staging/fetch.log"));
+    let short_id =
+        |bytes: &[u8]| hex(&ring::digest::digest(&ring::digest::SHA256, bytes).as_ref()[..8]);
+    let id = short_id(url.as_bytes());
+    let (m, log) = (c.join(format!("manifests/{id}.sig")), c.join("staging/fetch.log"));
     let at = |p: &Path| p.display().to_string();
     _ = fs::create_dir_all(c.join("staging")).and(fs::create_dir_all(c.join("manifests")));
     // Offline, the manifest is the last copy that passed every check below, kept as one signify file with the body
@@ -140,12 +131,10 @@ pub fn pin(ver: &str) -> R<()> {
     let dir =
         fs::canonicalize(p.parent().filter(|d| *d != Path::new("")).unwrap_or(Path::new(".")));
     let dir = dir.map_err(|e| write_failed("taking the lock", &e, p))?;
-    let turn =
-        hex(ring::digest::digest(&ring::digest::SHA256, dir.as_os_str().as_encoded_bytes())
-            .as_ref());
+    let turn = short_id(dir.as_os_str().as_encoded_bytes());
     _ = fs::create_dir_all(c.join("locks"));
     let (_held, holder) =
-        hold(&dir, c.join(format!("locks/pin-{}.holder", &turn[..16])), wait, |_, who| {
+        hold(&dir, c.join(format!("locks/pin-{turn}.holder")), wait, |_, who| {
             let (seconds, lock, version) =
                 (host(wait.to_string()).into(), host(&lf).into(), host(ver).into());
             Fail::LockTimeoutPinHeld { lock, holder: who, seconds, version }

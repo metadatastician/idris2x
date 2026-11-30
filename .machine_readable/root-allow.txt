@@ -72,6 +72,7 @@ docs/                      # human documentation
 build/                     # build orchestration: just/ phase modules, container/, docs-seed/, templates/, guix.scm (canon 1.2.1 guix-primary template_ref = "build/")
 ci/                        # .gitlab-ci.yml + .pre-commit-config.yaml; ci/README.adoc records the out-of-band GitLab project setting these require
 scripts/                   # repo helper scripts
+tools/                     # separately built archive verifier in the Cargo workspace
 session/                   # dispatch.sh, custom-checks.k9.ncl, local-hooks.sh
 tests/
 

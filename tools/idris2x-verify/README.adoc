@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+= idris2x-verify
+
+This optional command compares an installed capsule with a gzip archive supplied by the operator.
+Build it from the idris2x checkout with Rust 1.89 or newer.
+
+[source,sh]
+----
+cargo build --release --locked -p idris2x-verify
+----
+
+From the project that contains the trusted lock, run the resulting binary with the original capsule archive.
+
+[source,sh]
+----
+idris2x-verify --from capsule.tar.gz
+----
+
+Use the binary's build path or put it on PATH. The default build path is
+`target/release/idris2x-verify`.
+The companion uses the launcher's lock resolution, cache selection and startup probes.
+It works offline with a previously installed capsule, including caches made by earlier launchers.
+
+The companion checks the gzip archive against the lock's SHA-256 and compares its members with the
+installed tree. It checks directory membership, regular-file bytes, symbolic-link targets and
+archived hard-link relationships. The launcher owns the root completion marker. File permission
+bits, ownership, ACLs and timestamps lie outside this comparison. A successful run also checks
+the installed checksum list and runs the capsule's startup probes. The shared garbage-collection
+lock protects the entry during verification. For a consistent view, run the comparison while the
+capsule contents are idle.
+
+A mismatch exits with status 11. An inventory difference identifies a relative path in the human-readable output and preserves
+all locally installed files. With `IDRIS2X_JSON=1`, stderr contains the launcher's single
+structured error record for the affected store. A cache restored from `store/` alone may gain its missing coordination
+file under `locks/`. Keep the independent archive and trusted lock for subsequent comparisons.

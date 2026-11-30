@@ -13,14 +13,8 @@ use std::process::{Command, Stdio};
 
 /// The installed capsule this project's lock pins.
 pub fn root() -> R<PathBuf> {
-    store::install(&crate::lock::resolve()?, None)
-}
-fn idris2(root: &Path) -> R<PathBuf> {
-    if meta(root, "idris2").is_empty() {
-        let name = lock(clean(&meta(root, "name"))).into();
-        return Err(Fail::PinNotFoundNoIdris2 { name });
-    }
-    Ok(root.join("bin/idris2_app/idris2.so"))
+    let root = store::install(&crate::lock::resolve()?, None)?;
+    std::path::absolute(&root).map_err(|e| capsule::path_error(&root, e))
 }
 /// The installed capsule, with a shared hold on its lock that stays open through execve, so `gc` keeps the capsule
 /// while the program and its children run. If gc removed it before the hold was taken, it is installed again.
@@ -73,6 +67,12 @@ pub fn exec(name: &str, args: &[String], inherit: bool) -> R<()> {
     }
     let mut c = Command::new(&argv[0]);
     capsule::reset(&mut c, &root, inherit);
+    if name == "idris2" {
+        c.envs(capsule::package_vars(&root, inherit)?);
+        if !inherit {
+            c.env_remove("DESTDIR");
+        }
+    }
     let detail = host(c.args(&argv[1..]).args(args).exec().to_string()).into();
     let program = host(argv[0].display().to_string()).into();
     Err(Fail::ProbeCodegenCannotStart { program, detail })
@@ -81,7 +81,12 @@ pub fn exec(name: &str, args: &[String], inherit: bool) -> R<()> {
 /// `env`: the variables the toolchain runs with, as shell lines for `eval`, or one JSON object. The text form also
 /// unsets each code variable in the shell, so the shell gets the same reset as `exec`.
 pub fn env(json: bool) -> R<()> {
-    let vars = capsule::vars(&root()?, false);
+    let root = root()?;
+    let packages = capsule::package_vars(&root, false)?;
+    let has_packages = !packages.is_empty();
+    let mut vars = capsule::vars(&root, false);
+    vars.retain(|(key, _)| !has_packages || *key != "IDRIS2_PREFIX");
+    vars.extend(packages);
     if json {
         let m: serde_json::Map<_, _> =
             vars.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
@@ -89,8 +94,13 @@ pub fn env(json: bool) -> R<()> {
     }
     let shell = |k: &str| k.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
     let names = std::env::vars_os().map(|(k, _)| k.to_string_lossy().into_owned());
-    let mut gone: Vec<String> =
-        names.filter(|k| capsule::code(k) && shell(k) && !vars.iter().any(|v| v.0 == k)).collect();
+    let mut gone: Vec<String> = names
+        .filter(|k| {
+            (capsule::code(k) || has_packages && k == "DESTDIR")
+                && shell(k)
+                && !vars.iter().any(|v| v.0 == k)
+        })
+        .collect();
     gone.sort();
     let unset = gone.iter().map(|k| format!("unset {k}\n"));
     let set = vars.iter().map(|(k, v)| format!("export {k}={}\n", shq(v)));
@@ -100,17 +110,20 @@ pub fn env(json: bool) -> R<()> {
 /// `selftest`: compile a small program, run it, then run it again after moving it, with an empty environment.
 pub fn selftest() -> R<()> {
     let root = root()?;
-    let so = idris2(&root)?;
+    if meta(&root, "idris2").is_empty() {
+        let name = lock(clean(&meta(&root, "name"))).into();
+        return Err(Fail::PinNotFoundNoIdris2 { name });
+    }
     capsule::probe(&root)?; // the last line names pure_eval and version_match, so run them now, not only at install
     let w = cache()?.join(format!("staging/selftest-{}", std::process::id()));
     _ = std::fs::remove_dir_all(&w);
     let made = std::fs::create_dir_all(&w);
     made.map_err(|_| Fail::StoreIoCannotCreate { path: host(w.display().to_string()).into() })?;
-    let r = steps(&root, &so, &w);
+    let r = steps(&root, &w);
     _ = std::fs::remove_dir_all(&w);
     r
 }
-fn steps(root: &Path, so: &Path, w: &Path) -> R<()> {
+fn steps(root: &Path, w: &Path) -> R<()> {
     let main = "module Main\nmain : IO ()\nmain = putStrLn \"chez_codegen ok\"\n";
     let wrote = std::fs::write(w.join("Main.idr"), main);
     wrote.map_err(|e| write_failed("writing the test program", &e, w))?;
@@ -128,7 +141,10 @@ fn steps(root: &Path, so: &Path, w: &Path) -> R<()> {
     };
     let compile = |cg: &[&str], name: &str| {
         let mut c = capsule::command(root, false);
-        c.arg("--program").arg(so).args(cg).args(["-o", name, "Main.idr"]);
+        c.arg("--program")
+            .arg(root.join("bin/idris2_app/idris2.so"))
+            .args(cg)
+            .args(["-o", name, "Main.idr"]);
         c.current_dir(w).stdin(Stdio::null()).output().is_ok_and(|o| o.status.success())
     };
     if !compile(&[], "hello") {

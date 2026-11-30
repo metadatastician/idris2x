@@ -1,0 +1,11 @@
+idris2x pin <version>|resolve a version through the channel and write idris2x.lock
+idris2x install [--locked] [--from <bundle>]|fetch, check and store the pinned capsule
+idris2x exec [--locked] [--inherit-env] [--] <program> <args>|run a program of the pinned capsule, such as idris2
+idris2x run [--locked] [--inherit-env] [--] <chez args>|run the pinned Chez Scheme, as exec -- chez does
+idris2x env [--json]|print the environment the toolchain runs in
+idris2x verify|check listed file hashes and run capsule probes
+idris2x gc [--keep-last <n>] [--dry-run] [--yes]|remove old capsules
+idris2x fetch -o <bundle>|download the pinned capsule to a file
+idris2x doctor [--json] [--offline]|report on this machine and project
+idris2x selftest|compile and run a test program
+idris2x explain [<id>]|describe an error id
