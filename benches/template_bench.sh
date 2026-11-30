@@ -120,13 +120,19 @@ run_workload escape_hatches 5 bash "$REPO_ROOT/scripts/check-escape-hatches.sh" 
 # all ORDINARY against the 2.0x limit.
 IJSON_FIXTURE="$(mktemp -d)"
 trap 'rm -rf "$IJSON_FIXTURE"' EXIT
+# Plain bash, no jq: the suite's isolated self-test runs this script without jq
+# on PATH. Each document is already in JCS form (members in sorted order, no
+# insignificant whitespace, integers only), and the checker verifies that on
+# every run: a non-canonical fixture fails the workload loudly.
 make_ijson_fixture() {
-  local dir="$1" i
-  command -v jq >/dev/null 2>&1 || { echo "template_bench: jq is required to build the ijson_jcs fixture" >&2; exit 2; }
+  local dir="$1" i n ok items
   for i in $(seq -w 1 19); do
-    jq -cnS --arg i "$i" \
-      '{fixture: "ijson_jcs", id: $i, items: [range(0; 67) | {k: ("key-\(.)"), n: ., ok: (. % 2 == 0)}]}' \
-      > "$dir/doc-$i.json"
+    items=""
+    for n in $(seq 0 66); do
+      if [ $(( n % 2 )) -eq 0 ]; then ok=true; else ok=false; fi
+      items="${items}${items:+,}{\"k\":\"key-${n}\",\"n\":${n},\"ok\":${ok}}"
+    done
+    printf '{"fixture":"ijson_jcs","id":"%s","items":[%s]}\n' "$i" "$items" > "$dir/doc-$i.json"
   done
 }
 make_ijson_fixture "$IJSON_FIXTURE"
