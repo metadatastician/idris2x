@@ -64,7 +64,7 @@ Nothing is released, and no capsule is published.
 
 == Next actions
 
-. Owner: apply rulesets, enable Discussions and immutable releases, create the wiki's first page, register at bestpractices.dev.
+. Owner: apply rulesets, enable immutable releases, create the wiki's first page, register at bestpractices.dev.
 . Owner: apply `.github/rulesets/Chaos-Gate.json`, so that the chaos job gates every PR.
-. Watch the first `vendor.yml` run on GitHub (`CDLA-Permissive-2.0` is allowed for `webpki-root-certs` alone, owner ruling 2026-11-27) and set its timeout from it (ADR 0013).
+. `vendor.yml` has run on GitHub (`CDLA-Permissive-2.0` is allowed for `webpki-root-certs` alone, owner ruling 2026-11-27): the job takes 3 min 51 s to 4 min 44 s, and its timeout stays at 30 minutes until the owner chooses a tighter one (ADR 0013).
 . Phase 2: a signed vendor tarball per release. Windows vendoring when its launcher is built.
