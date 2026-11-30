@@ -67,3 +67,21 @@ before.
 * Libraries installed into a capsule by an earlier idris2x, inside the store, make `idris2x verify` report
   `E-HASH-MISMATCH` (store-modified). Its fix command moves the capsule directory to a backup beside it before
   reinstalling, so nothing is deleted. Rebuild those libraries from source afterwards.
+
+== Check an installation
+
+`idris2x verify` checks the installed checksum list and runs startup probes.
+
+== A compiled program started outside idris2x
+
+A program that `idris2 -o` built, started from a plain shell, inherits that shell's `SCHEMEHEAPDIRS`. If it points at another
+Chez Scheme's boot files, the program fails to start with `cannot find compatible scheme.boot`. Either unset the variable
+first (`unset SCHEMEHEAPDIRS`), or start the compiled program with the capsule's Chez, which sets it for you. For a program built with
+`idris2 -o square`, the command is:
+
+[source,bash]
+----
+idris2x exec --locked -- chez --program build/exec/square_app/square.so
+----
+
+For another program name, use `build/exec/NAME_app/NAME.so`.

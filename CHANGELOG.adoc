@@ -10,6 +10,8 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 
 ==== Added
 
+* `creusot` runs on every pull request (no path filter) so it can be a required check, and `.github/rulesets/Required-Checks.json`
+  lists the eight check runs the owner may require: chaos, Rust CI, estate-rules, mint-gates, the three secret-scan jobs and creusot.
 * Minted from `hyperpolymath/rsr-template-repo` with the `rust-cli` archetype; deed identity filled (IS, IS-NOT, chain).
 * Phase 0 results: ADRs 0004–0011, threat model, maintainers' abandonment contract, Phase 0 report with measured numbers,
   prior-art survey, estate-integration notes, upstream notes and the beyond-repo list.
