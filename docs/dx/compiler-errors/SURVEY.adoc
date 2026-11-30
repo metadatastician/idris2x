@@ -262,14 +262,14 @@ build of theirs was run.
 
 | hyperpolymath/trope-checker
 | "a pure function from a language-neutral _Trope IR_ to a sufficiency verdict", with a witness edge when insufficient
-  (README.adoc). It has an Idris 2 core (`src/idris2/Checker/*.idr`), a Rust second core, and a conformance corpus
+  (README.adoc). It has an Idris 2 core (`idris2/Checker/*.idr`), a Rust second core, and a conformance corpus
   shared by both, whose rejected fixtures each have a named reason (`tests/conformance/`). It answers a different
   question from error messages. Its Lean proofs use Mathlib, which is outside the estate's no-Mathlib rule.
 | borrow: a shared conformance corpus, and a named witness for each failure
 
 | hyperpolymath/vocarium
 | "a trope database: a structured store of vokeable particulars" (README.adoc). Only the invoke slice is implemented,
-  as a Zig store (`src/store/*.zig`). One idea transfers: the same instance can get opposite verdicts under two
+  as a Zig store (`store/*.zig`). One idea transfers: the same instance can get opposite verdicts under two
   use-models, as one message can be fine for an expert and insufficient for a learner.
 | not now; borrow the audience-relative verdict
 
