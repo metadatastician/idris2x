@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+= ADR 0015. A complexity budget for what idris2x ships, in place of the line cap
+
+Date: 2026-11-30
+
+== Status
+
+*Accepted* by the owner on 2026-11-30 (hub selector), with L = 1,000 and C = 400. Built in the same change:
+`src/definitions/budget.toml` (the limits and the pinned tool version), `scripts/check-launcher-budget.sh`,
+`tests/launcher_budget_test.sh` (16 cases, positive and negative), table markers in `src/msg.rs` and `src/main.rs`, and
+`wiki-sync.yml`, which now runs the budget check in place of the line check and on every change to `src/**`. On `main`
+with the markers the budget measures 773 logical lines and 311 cognitive complexity. `scripts/check-launcher-loc.sh`
+stays as an advisory line count and is no longer run in CI.
+
+The owner ruled on 2026-11-30 (by selector) to replace the line cap with a complexity budget, and that helper
+binaries count when a release ships them. This ADR states the measure exactly, with the experiment behind it.
+
+== Context
+
+The launcher must stay small enough for one person to read, review and keep working after its maintainer stops
+(ADR 0010, MAINTAINERS). Since 2026-11-26 that has been a cap of 2,000 non-blank, non-comment lines in `src/**/*.rs`,
+`src/errors_gen.rs` excluded (`scripts/check-launcher-loc.sh`). On `main` at `c4df559` the count is 1,999.
+
+A line count measures layout, not logic, and it can be met without making the code any smaller:
+
+* *Compression.* PR #20 added about 50 lines of behaviour and came out at 1,998, one line *below* `main`, by folding
+  code into denser forms.
+* *Moving code out of `src/`.* #20 put a second binary in `tools/idris2x-verify` (about 257 lines), outside the count.
+* *Moving code into dependencies.* #20 replaced a 13-line hand-written decoder with the `base64` crate, on the trust
+  path.
+* *Moving tables into data files.* #20 moved the 13-line `USAGE` table to `src/definitions/commands.txt`.
+
+Each of these lowers the count while the code a reviewer must understand stays the same or grows.
+
+=== Experiment (2026-11-30)
+
+`rust-code-analysis-cli` 0.0.25 (Mozilla, MPL-2.0, written in Rust) measured `src/` without `errors_gen.rs` in three
+trees, and in one tree reformatted two ways. `rustfmt` changes layout only, so a good measure must not move between
+the last two rows.
+
+[cols="3,1,1,1,1,1",options="header"]
+|===
+| Tree | Lines (today's count) | Logical lines | Cognitive | Cyclomatic | Tokens
+| `main` `c4df559` | 1,999 | 777 | 311 | 994 | 17,274
+| #20 `b7b6b21` (fix plus compression and other changes) | 1,998 | 793 | 309 | 1,016 | 17,397
+| `claude/package-prefix` (the same fix, uncompressed) | 2,049 | 801 | 320 | 1,023 | 17,721
+| the same, `rustfmt` `max_width = 70` | 2,833 | 801 | 320 | 1,023 | 17,868
+| the same, `rustfmt` `max_width = 200` | 1,761 | 801 | 320 | 1,023 | 17,676
+|===
+
+*Reading.* Layout alone moves the line count by 60% (1,761 to 2,833) for the same code. Logical lines, cognitive
+complexity and cyclomatic complexity do not move at all, and the token count moves by about 1%. Against `main`, the
+line count says #20 *shrank* the launcher, while logical lines (+16) and cyclomatic complexity (+22) show that it grew.
+
+== Decision
+
+. *What is measured.* The hand-written Rust of every binary that a release ships: the launcher (`src/`) and any crate
+  under `tools/` whose binary is a release asset. A binary that no release ships (a test or development tool) is not
+  counted. When a release starts shipping one, it counts from that release on.
+. *What is excluded.*
+.. Generated files: `src/errors_gen.rs` (written by `scripts/gen-errors-rs.sh` from `errors.toml`).
+.. Test code: items under `#[cfg(test)]`, and doctests (they are comments).
+.. *Tables*: a region between the lines `// budget: table` and `// budget: end`. It may hold only data: `const` and
+   `static` items with literal values, `impl Trait for Type {}` lines with empty bodies, and invocations of a
+   declarative macro. The check fails if such a region holds `fn`, `let`, `if`, `match`, `for`, `while`, `loop`,
+   `=>`, `|` (closures) or `?`. The ADR 0012 policy table and its `slot!` invocations in `src/msg.rs`, and the `USAGE`
+   table in `src/main.rs`, are the first tables. The `slot!` macro's own definition is logic and counts. A table may
+   equally live in a data file read by `include_str!`; the same rule applies, so nothing is gained by moving it.
+. *The two numbers.* The budget is two limits, both checked, both measured by `rust-code-analysis-cli` at a pinned
+  version over the counted code:
+.. *logical lines* (`loc.lloc`: statements, as the tool counts them) ≤ *L*;
+.. *cognitive complexity* (`cognitive.sum`: branching weighted by nesting) ≤ *C*.
++
+*L = 1,000* and *C = 400*, as accepted. That is about 25% above the package-prefix fix (801 and 320), the same
+headroom a 2,500-line cap would have given over 2,005. The numbers live in `src/definitions/budget.toml`. Raising
+either later is a change to this ADR, reviewed as such, not a quiet edit of that file.
+. *Dependencies are counted beside the budget, not inside it.* The check also prints the number of crates in the
+  launcher's normal dependency graph (`cargo tree -e normal`, 43 on `main`). A change that adds a crate says so in its
+  PR, and a crate on the trust path (signature, digest, archive, lock parsing) needs an `ASSUMED` row in
+  PROOF-STATUS before merge. This keeps "move it into a crate" visible without pretending a crate is free.
+. *How it is checked.* A new `scripts/check-launcher-budget.sh` (bash, jq and awk, like the other checks) copies the
+  counted sources to a scratch directory, removes the excluded regions, runs the pinned tool, and fails if either sum
+  exceeds its limit, printing both sums per file. It replaces `check-launcher-loc.sh` in `wiki-sync.yml`, which
+  now also runs on every change to `src/**`, `tools/**` and `Cargo.*`. CI installs `rust-code-analysis-cli` with `cargo install --locked --version 0.0.25` (it built in
+  53 seconds here).
+
+== Alternatives considered
+
+* *Keep 2,000 lines* (or raise it to 2,200 or 2,500). Simple and needs no tool, but the experiment shows the number
+  depends on layout, and #20 shows it steers code towards compression and towards dependencies.
+* *Tokens.* Nearly layout-invariant (about 1%), but every explicit type, annotation and trailing comma costs budget,
+  so the measure pushes against writing code out in full. Logical lines measure statements, which is what a reviewer
+  reads.
+* *Cyclomatic complexity alone.* Layout-invariant, but it counts every decision point equally, and at 994 on `main`
+  it is high for 777 logical lines. Cognitive complexity weights nesting, which is what makes code hard to review.
+
+== Consequences
+
+=== Positive
+* Reformatting, compression and line-splitting no longer change the result, so a review can ask for clearer code
+  without pushing the count up.
+* Moving code into `tools/`, into data files or into crates is either counted or made visible.
+* The ADR 0012 policy table is excluded by name and guarded by rule, so it can grow without competing with logic.
+
+=== Negative
+* One more pinned tool, which is pre-1.0 (0.0.25). Its definitions of logical lines and cognitive complexity may
+  change between versions, so the version is pinned and a bump is a reviewed change that re-measures `main`.
+* The number is less intuitive than a line count. The check prints the per-file sums to help.
+
+=== Neutral
+* `scripts/check-launcher-loc.sh` can stay as an advisory line count for comparison, or be removed when this is
+  accepted. That is the owner's call.
