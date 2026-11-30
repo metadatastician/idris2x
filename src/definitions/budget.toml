@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+# The complexity budget of ADR 0015 (accepted by the owner, 2026-11-30), read by scripts/check-launcher-budget.sh.
+# Raising either limit is a change to ADR 0015, reviewed as such. tools lists the tools/ crates a release ships.
+logical_lines = 1000
+cognitive = 400
+rca_version = "0.0.25"
+tools = []
