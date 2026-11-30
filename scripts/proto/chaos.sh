@@ -216,6 +216,9 @@ if [ -n "$IDRIS2_PREFIX" ]; then echo "== T14 idris2 canaries (space-free cache)
   t "exec -- idris2 --version"       0 "$X" exec -- idris2 --version
   t "selftest (chez_codegen, relocatable_artifact, refc)" 0 "$X" selftest
   sed 's/^/        /' "$W/out.txt"
+  # An Idris 2 package built by the installed capsule, checked against an oracle that shares no code with it (awk).
+  t "4x4 Sudoku: compiled package agrees with independent oracle" 0 bash "$P/../../tests/e2e/sudoku/check.sh" "$X"
+  sed 's/^/        /' "$W/out.txt"
   echo "== T15 documented limitation: compiled programs vs spaces in the store path"; fresh "t15 with spaces"; pin; "$X" install --locked >/dev/null 2>&1
   t "exec works from spaced store"   0 "$X" exec -- idris2 --version
   t "selftest: compiled program breaks (shebang) -> E-PROBE-CODEGEN with fix hint" 17 "$X" selftest
