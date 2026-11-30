@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+= DX plan (WP10), after consumer qualification
+:toc: macro
+
+The owner's aim (2026-11-30, through the hub): the error, developer, maintainer and user experience should be "as
+friendly as Logo", following current best practice. The hub set the bar as three things together: Logo's
+friendliness, Elm's compiler messages, and rustc's `--explain`. This plan comes after consumer qualification. Review
+point P1 (the `E-NETWORK` label) stays in the P1–P9 track.
+
+The baseline below was measured on `main` at `c4df559` on 2026-11-30. Efforts are estimates.
+
+toc::[]
+
+== Baseline
+
+* *Error text already has a contract.* `scripts/proto/dx-golden.sh --check` renders every `[[case]]` of
+  `src/errors/errors.toml` in both styles and three forms, through both launchers, against
+  `docs/dx/ERROR-CATALOGUE-RENDERED.adoc` (63 cases × 5 renderings on `main`; 64 with #23).
+* *`idris2x explain` exists and works offline.* `idris2x explain E-STORE-IO` prints the meaning, the usual fix and
+  every case with its why, now, fix and note, then the runbook's path. It is compiled in, so it needs no network.
+  Gaps: an id typed in lower case or with a typo (`e-store-io`, `E-STOR-IO`) gets "no such error id" with no
+  suggestion. The runbook's hand-written triage notes are not shown, only its path.
+* *27 of the 63 cases have no fix command* (`fix_cmd = ""`). Some cannot have one (a failed rename), and those need a
+  concrete next action in words instead. No check enforces either.
+* The code honours `NO_COLOR`, `TERM=dumb` and `COLUMNS` (`src/msg.rs`). No Rust test or chaos drill sets them.
+* Non-error output (progress, success lines, the `pin` and `gc` summaries, `doctor`, `selftest`) has no golden contract.
+  The chaos suite checks exit codes and selected lines, not whole text.
+
+== Work items, in order
+
+[cols="1,4,3,1",options="header"]
+|===
+| # | Item | Done means | Effort (est.)
+
+| 1
+| *A next action for every error.* Audit the 27 cases without a fix command. Give each a command where one exists, and
+  otherwise a `fix_note` that names the next action in words.
+| A check in `gen-runbooks.sh --check` fails when a case has neither a `fix_cmd` nor a `fix_note` that starts with an
+  action. dx-golden is regenerated and the 64 cases are reviewed.
+| 1–2 days
+
+| 2
+| *`explain`, as forgiving as Elm.* Accept any case, and suggest the nearest id for a typo (edit distance ≤ 2).
+  `explain E-ID/case` shows one case. Show the runbook's triage notes when the docs are present locally, and the link
+  otherwise.
+| Rust tests for lower case, a typo, an unknown id and one case. The wording of the suggestion is in `errors.toml`.
+| 1 day
+
+| 3
+| *Accessibility drills.* Run with `NO_COLOR=1`, `TERM=dumb`, `LANG=C` and `COLUMNS=40` for a sample of errors and for
+  `help`, `doctor` and `env`.
+| Rust tests: no escape sequences under `NO_COLOR` or `TERM=dumb`; nothing but ASCII under `LANG=C` where the text
+  allows it, with hidden characters still made visible; lines wrapped at 40 under `COLUMNS=40`.
+| 0.5–1 day
+
+| 4
+| *A contract for non-error output.* Move progress lines, success lines, the `pin` and `gc` summaries, `doctor` and
+  `selftest` text into a data table beside `errors.toml`, rendered by the same code. Extend dx-golden to cover it.
+| `dx-golden.sh --check` covers every line idris2x prints, through the Rust launcher. The table is a table region
+  under ADR 0015, so the data does not count against the budget.
+| 2–3 days
+
+| 5
+| *A SCHEMEHEAPDIRS note* in the user docs (Daily Use, Troubleshooting). A compiled program started outside idris2x
+  inherits the shell's `SCHEMEHEAPDIRS`, and another Chez's boot files fail it. Run it through `idris2x exec` or `run`,
+  or clear the variable.
+| Wiki pages updated, published by `wiki-sync.yml`.
+| 1 hour
+
+| 6
+| *One observed first-use session.* A new user installs and uses idris2x while someone watches and writes down,
+  word for word, where they hesitate. Candidates: the owner's pilot users on idaptik and invariant-path. The hub
+  arranges it.
+| A written report with each finding as an issue, and the fixes merged or ruled on.
+| owner + 1 day
+
+| 7
+| *A plain-language pass on Getting-Started*, after item 6, so that it answers what the session found.
+| Short sentences, one action per step, every command shown with its expected output, read end to end on a clean machine.
+| 0.5 day
+|===
+
+== What "as friendly as Logo" is taken to mean here
+
+* *Every failure says what to do next* (item 1), in words a newcomer understands, and names nobody's fault.
+* *Help is local and forgiving* (item 2): `explain` works offline and guesses what you meant.
+* *Nothing depends on colour, Unicode or a wide terminal* (item 3).
+* *Success is as clear as failure* (item 4): one short line saying what happened.
+* *Measured on people, not assumed* (items 6 and 7).
