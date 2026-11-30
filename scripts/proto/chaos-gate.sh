@@ -10,8 +10,16 @@
 #     the suite quietly drops about 10 checks);
 #   - a binary is missing;
 #   - a run does not end with a `== RESULT: N passed, M failed` line, or M is not 0, or its exit status is not 0;
-#   - the four N are not all equal.
-# Env: CHAOS_GATE_WORK (parent of the work directories; default a fresh mktemp -d), PORT_BASE (default 8099).
+#   - the four N are not all equal;
+#   - the check IDs a run recorded differ from scripts/proto/chaos-manifest.txt: an ID the manifest lists is missing
+#     (a drill was deleted or renamed), an ID the manifest does not list appears (a drill was added without being
+#     announced), an ID repeats, or the recorded passes and failures do not add up to the RESULT line;
+#   - a check the manifest marks XFAIL (an expected failure) passes: that is an XPASS, the upstream bug it documents
+#     was fixed, and a person has to move the check to the passing set.
+# Manifest lines: "ID" (must pass) or "ID XFAIL" (must fail); "#" starts a comment. A failing XFAIL check is not a gate
+#   failure. Every other failure still is.
+# Env: CHAOS_GATE_WORK (parent of the work directories; default a fresh mktemp -d), PORT_BASE (default 8099),
+#   CHAOS_MANIFEST (default scripts/proto/chaos-manifest.txt; the negative test points it at a doctored copy).
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
 die() { echo "chaos-gate: FAIL: $*" >&2; exit 1; }
@@ -27,13 +35,16 @@ rust_bin=$root/target/release/idris2x; fixture=$root/target/release/examples/fix
 [ -x "$fixture" ] || die "missing $fixture (cargo build --locked --release --example fixture_server)"
 work=${CHAOS_GATE_WORK:-$(mktemp -d)}; mkdir -p "$work" || die "cannot create $work"
 port=${PORT_BASE:-8099}
+manifest=${CHAOS_MANIFEST:-$here/chaos-manifest.txt}
+[ -s "$manifest" ] || die "missing or empty manifest: $manifest"
 results=(); counts=(); bad=0; n=0
 for launcher in prototype rust; do
   for style in a b; do
     label="$launcher/$style"; dir="$work/$launcher-$style"; mkdir -p "$dir"
     if [ "$launcher" = rust ]; then bin=$rust_bin; else bin=$here/idris2x.sh; fi
     echo "== chaos: $label (port $((port+n)))"
-    IDRIS2X_STYLE=$style IDRIS2X_BIN=$bin FIXTURE_SERVER=$fixture CHAOS_WORK=$dir PORT=$((port+n)) \
+    : > "$dir/ids.tsv"
+    CHAOS_IDS=$dir/ids.tsv IDRIS2X_STYLE=$style IDRIS2X_BIN=$bin FIXTURE_SERVER=$fixture CHAOS_WORK=$dir PORT=$((port+n)) \
       "$here/chaos.sh" "$chez_prefix" "$idris2_prefix" "$chez_src" "$idris2_src" 2>&1 | tee "$dir/log.txt"
     rc=${PIPESTATUS[0]}
     line=$(grep -E '^== RESULT: [0-9]+ passed, [0-9]+ failed' "$dir/log.txt" | tail -n 1)
@@ -43,7 +54,15 @@ for launcher in prototype rust; do
     p=$(printf '%s\n' "$line" | sed -E 's/^== RESULT: ([0-9]+) passed, ([0-9]+) failed.*/\1/')
     f=$(printf '%s\n' "$line" | sed -E 's/^== RESULT: ([0-9]+) passed, ([0-9]+) failed.*/\2/')
     results+=("$label: $p passed, $f failed (exit $rc)"); counts+=("$p")
-    [ "$f" = 0 ] && [ "$rc" = 0 ] || { echo "chaos-gate: $label: failures or non-zero exit" >&2; bad=1; }
+    # The manifest decides what a failure is: only a check marked XFAIL may fail, and it must.
+    problems=$("$here/chaos-manifest-check.sh" "$manifest" "$dir/ids.tsv")
+    if [ $? != 0 ]; then printf 'chaos-gate: %s: check IDs differ from %s\n' "$label" "$manifest" >&2; printf '    %s\n' "$problems" >&2; bad=1
+    else echo "chaos-gate: $label: $problems"; fi
+    recorded=$(wc -l < "$dir/ids.tsv")
+    [ "$recorded" = "$((p+f))" ] || { echo "chaos-gate: $label: recorded $recorded check IDs but the RESULT line counts $((p+f))" >&2; bad=1; }
+    xf=$(grep -c 'FAIL$' "$dir/ids.tsv")
+    if [ "$xf" = 0 ]; then [ "$rc" = 0 ] || { echo "chaos-gate: $label: non-zero exit with no failed check" >&2; bad=1; }
+    else [ "$f" = "$xf" ] && [ "$rc" != 0 ] || { echo "chaos-gate: $label: failed checks and exit status disagree" >&2; bad=1; }; fi
     n=$((n+1))
   done
 done
