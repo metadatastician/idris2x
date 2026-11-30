@@ -156,9 +156,9 @@
   ; clause (self-name pass applied) and edits it as its own.
   (meta
     :version "0.1.0"
-    :last-updated "2026-04-11"
-    :type library
-    :languages ()
+    :last-updated "2026-11-30"
+    :type binary
+    :languages (rust bash idris2 scheme)
     :license MPL-2.0
     :author "Jonathan D.A. Jewell (hyperpolymath)"
     :build-tool just
@@ -395,10 +395,10 @@
       :must-have-anchor #t
       :must-have-golden-path #t)
     (semantic-authority-files
-      :language-spec "SPECIFICATION.md"
-      :formal-proofs "docs/proofs/PROOFS.adoc"
-      :type-theory "docs/theory/THEORY.adoc"
-      :algorithms "docs/theory/ALGORITHMS.adoc"))
+      :channel-contract "src/contracts/channel-v1.schema.json"
+      :error-taxonomy "src/errors/errors.toml"
+      :formal-proofs "verification/proofs/README.adoc"
+      :type-theory "docs/theory/README.adoc"))
   ; NEUROSYM — neurosymbolic integration metadata: the meaning of operations.
   ; Configuration for Hypatia scanning and symbolic reasoning.
   (neurosym

@@ -8,6 +8,7 @@ use std::path::Path;
 
 /// The commands this build has, as `usage|description`, for `help` and the usage messages. A command joins this list
 /// in the milestone that builds it, so the binary never offers what it lacks.
+// budget: table
 const USAGE: [&str; 11] = [
     "idris2x pin <version>|resolve a version through the channel and write idris2x.lock",
     "idris2x install [--locked] [--from <bundle>]|fetch, check and store the pinned capsule",
@@ -21,6 +22,7 @@ const USAGE: [&str; 11] = [
     "idris2x selftest|compile and run a test program",
     "idris2x explain [<id>]|describe an error id",
 ];
+// budget: end
 const COMMANDS: &str =
     "pin, install, exec, run, env, verify, gc, fetch, doctor, selftest, explain, help";
 

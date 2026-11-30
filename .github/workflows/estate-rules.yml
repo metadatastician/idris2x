@@ -23,6 +23,7 @@ permissions:
   contents: read
 jobs:
   estate-rules:
+    name: "estate-rules"
     runs-on: ubuntu-24.04
     # Measured 2026-11-10 over the last 30 runs: passing jobs took 10m50s to
     # 14m54s, and 10 jobs were killed at the old 15-minute limit while still
@@ -330,6 +331,7 @@ jobs:
           set -euo pipefail
           bash tests/workflows/check_ijson_jcs_test.sh
           bash scripts/check-ijson-jcs.sh --enforce .
+          bash tests/lock_jcs_test.sh   # the lock `idris2x pin` writes is JCS too (owner ruling 2026-11-30)
       # ── The scanner/reporting pipeline's own rules ────────────────────────
       # docs/HYPATIA-RULE-ORDER.adoc states the exemption layers, the clashes
       # between them and what resolves each. These four steps are the parts of

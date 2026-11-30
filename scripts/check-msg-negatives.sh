@@ -18,8 +18,13 @@ bad=0; n=0
 for f in "$W"/src/bin/*.rs; do
   [ -e "$f" ] || break
   b=$(basename "$f" .rs); want=${b#*_}; n=$((n + 1))
-  got=$(cd "$W" && cargo build --offline --quiet --bin "$b" 2>&1 | grep -oE '^error\[E[0-9]+\]' | sort -u | tr -d 'error[]' | paste -sd' ' || true)
-  if [ "$got" = "$want" ]; then echo "ok   $b: $got"; else echo "FAIL $b: want $want, got ${got:-no error}" >&2; bad=1; fi
+  out=$(cd "$W" && cargo build --offline --quiet --bin "$b" 2>&1 || true)
+  got=$(printf '%s\n' "$out" | grep -oE '^error\[E[0-9]+\]' | sort -u | tr -d 'error[]' | paste -sd' ' || true)
+  # A build that fails for another reason (resolution, toolchain) has no error code: show it, never call it "no error".
+  other=$(printf '%s\n' "$out" | grep -m1 -E '^error(:|\[)' || true)
+  if [ "$got" = "$want" ]; then echo "ok   $b: $got"
+  elif [ -z "$got" ] && [ -n "$other" ]; then echo "FAIL $b: want $want, but the build failed first: $other" >&2; bad=1
+  else echo "FAIL $b: want $want, got ${got:-no error}" >&2; bad=1; fi
 done
 [ "$n" -gt 0 ] || { echo "check-msg-negatives: no compile_fail doctests found in src/msg.rs" >&2; exit 1; }
 # The two channel negatives must fail because of the policy table alone. In a copy of the crate whose table also lets
@@ -33,8 +38,12 @@ mapfile -t negs < <(grep -l 'idris2x::msg::channel(' "$W"/src/bin/*.rs || true)
 [ "${#negs[@]}" = 2 ] || { echo "FAIL mutant: want 2 channel negatives in src/msg.rs, found: ${negs[*]:-none}" >&2; exit 1; }
 for f in "${negs[@]}"; do
   b=m_$(basename "$f" .rs); cp "$f" "$M/src/bin/$b.rs"
-  if (cd "$M" && CARGO_TARGET_DIR="$W/target" cargo build --offline --quiet --bin "$b" 2>/dev/null); then echo "ok   $b: compiles once Channel is allowed"
-  else echo "FAIL $b: still fails with Channel allowed, so it does not test the policy table" >&2; bad=1; fi
+  if mout=$(cd "$M" && CARGO_TARGET_DIR="$W/target" cargo build --offline --quiet --bin "$b" 2>&1); then
+    echo "ok   $b: compiles once Channel is allowed"
+  else
+    echo "FAIL $b: still fails with Channel allowed, so it does not test the policy table" >&2; bad=1
+    printf '%s\n' "$mout" | grep -m1 -E '^error(:|\[)' | sed 's/^/     /' >&2 || true
+  fi
 done
 # Only pin, the resolver, labels text as channel text (ADR 0012). No other file may name msg::channel, import it, or
 # import msg by glob or under another name. A use statement is joined into one line before it is checked.
