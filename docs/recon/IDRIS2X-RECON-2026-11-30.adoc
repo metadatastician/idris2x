@@ -1,0 +1,481 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+= idris2x deep recon and aspect-oriented analysis (2026-11-30)
+:toc: macro
+
+Read-only recon of `metadatastician/idris2x` at main `c4df559`, with open PRs #17 (`07cff79`) and #20 (`b7b6b21`).
+Nothing was committed, pushed, commented on or changed on GitHub. Every "passed" below names the command that was run,
+and where it ran. Anything not run is marked *NOT RUN*, with the reason.
+
+toc::[]
+
+== 0. Headline
+
+* *Main is healthy where it was tested.* `cargo test` (48 tests plus 10 doctests), the 8 compile-fail message
+  negatives and the golden path `just test && just quality` all pass here on `c4df559`. The launcher is at
+  *1,999 of 2,000* lines: one line of headroom.
+  Rerun here from pinned sources: the chaos gate (4 × 128 passed, 0 failed) and Creusot DATE-1 (proved, 3 broken copies failed on their goals) both PASS.
+* *#17 (factory CI) is further along than the hub believed.* On GitHub (run 46070986795, 2026-11-27) it built all
+  four Tier 1 capsules, installed each through the launcher from a throwaway-signed channel, ran the canaries
+  (11 pass; `unicode_paths` is the known upstream failure on every target) and ran `selftest`. Its only blocker is a
+  textual conflict in two generated or prose files (`.github/workflows/README.adoc`, `.github/workflows/actions.lock`).
+  That is mechanical work.
+* *#20 (Codex) must not merge as it stands.* All four red checks trace to *two root causes*, both in the code, not in
+  billing: (1) a Python file, `tests/e2e/sudoku/check.py`, which `scripts/proto/chaos.sh` now runs, so the gate that
+  is meant to become required would depend on a banned language; (2) a stale `REPOSITORY-MAP.adoc`. Review also
+  finds design issues that the checks do not catch (§2.2).
+* *No status check is required on `main`.* The only rules in force on `main` are the org rulesets (PR, signatures,
+  linear history, no deletion or force-push). Chaos, Creusot, Rust CI and estate-rules are all advisory today.
+  That is wider than "Chaos-Gate not applied".
+* *Billing did not cause any failure here.* Actions ran normally on 2026-11-30 (zero `startup_failure` runs, 84 of the
+  last 100 runs succeeded). Every red run inspected is a code or gate failure.
+* *There is a likely release blocker outside the repo.* The org ruleset `EstateTagging` (on `~ALL` tags, no bypass
+  actors) includes a `creation` rule. If it is enforced as configured, no one can push the `vX.Y.Z` tag that
+  `release.yml` (#17) triggers on. This was not tested, because testing it would mean creating a tag.
+
+== 1. Ground truth (commands run in this container, 2026-11-30)
+
+Host: Linux x86_64, 4 vCPU, 15 GB, Ubuntu 24.04 (glibc 2.39), rustc/cargo 1.97.0. Tools fetched for this recon were
+checked against the repo's own pins: `just` 1.56.0 and `shellcheck` 0.11.0, each against its sha256 in `mise.lock`;
+Chez 10.4.1 against the tarball sha256 `2e74952d…ef308`; Idris 2 v0.8.0 against commit `15a3e4e7…`; and Creusot
+`8763e2a`, nightly-2026-10-26, and its `INSTALL` pins (as in `creusot.yml`).
+
+[cols="3,1,4",options="header"]
+|===
+| Check (where it ran) | Result | Evidence and limits
+
+| `cargo test --locked --all-targets` on main `c4df559` (here)
+| PASS
+| 48 tests: lib 1, civil 2, cli 8, install 17, pin 12, run 8. TEST-NEEDS.adoc still says 45, so it is stale.
+
+| `cargo test --locked --doc` on main (here)
+| PASS
+| 10 doctests, among them the `compile_fail` provenance negatives in `src/msg.rs`.
+
+| `scripts/check-msg-negatives.sh` on main (here)
+| PASS
+| "8 negatives fail for their stated reason, and the channel label stays in pin". This is the DX-PROV-2 test evidence; it is not a proof.
+
+| `just test` and `just quality` (golden path, ANCHOR) on main (here)
+| PASS
+| `quality` = fmt-check, lint, test. It says "All quality checks ran and passed". Its lint runs `cargo clippy --all-targets -D warnings` only. Shell scripts are linted in `quality.yml`, not by `just lint`.
+
+| `scripts/check-launcher-loc.sh` on main (here)
+| PASS (1,999 < 2,000)
+| One line of headroom. #20 measures 1,998 after compressing code to fit (see §3.8).
+
+| Generator drift (`gen-runbooks.sh`, `gen-issue-forms.sh`, `gen-errors-rs.sh`) on #20's tree (here)
+| PASS (no diff)
+| #20 changed `errors.toml` correctly through the generators.
+
+| `cargo test --locked --workspace --all-targets` on #20 `b7b6b21` (here)
+| PASS
+| 52 tests (run 8→10, plus 2 in `tools/idris2x-verify`). The body's "62" counts the 10 doctests.
+
+| Chaos suite, `scripts/proto/chaos-gate.sh` with the 4 arms (prototype and Rust, styles a and b), on main, against Chez 10.4.1 and Idris 2 v0.8.0 built here from pinned sources
+| PASS
+| `chaos-gate: OK, four runs of 128 passed, 0 failed` (prototype-a, prototype-b, rust-a, rust-b), selftest and the shebang probe included. The capsule was packed from this container's own build (glibc 2.39 host, not manylinux), so it says nothing about the glibc floor. The gate checks that the four N agree; it does not pin N (§3.7).
+
+| Creusot DATE-1, mirror of `creusot.yml` on main (here)
+| PASS
+| Creusot `8763e2a` installed by its own `INSTALL` (opam), with versions reported as pinned: cargo-creusot 0.16.0-dev, nightly-2026-10-26, Why3 1.8.2+git, why3find 1.3.0+dev, Alt-Ergo 2.6.4, Z3 5.3.2, CVC4 1.8, CVC5 1.4.1 (Why3 says "bad CVC5 version", as on GitHub). `scripts/check-creusot.sh`: "Proved (7 files)"; `days-off-by-one`, `civil-day-30` and `feb-29-always` each failed on their goal. Runner image and opam transitive packages are not pinned. This is an independent rerun on a second machine, not a stored receipt.
+
+| Factory on GitHub, #17 run 46070986795 (2026-11-27, logs read via the API)
+| PASS on all 4 targets
+| Capsule sha256s: x86_64-linux `e16b9f0f…`, aarch64-linux `e339f5c3…`, aarch64-darwin `3fd178b3…`, x86_64-darwin `3c1e1f94…`. Linux measured glibc floor 2.17 (promise 2.28). Canaries: 11 pass plus `unicode_paths`, which is reported as a known upstream failure and not counted. `selftest` passed. Attest jobs were *skipped* (PR). Reproducibility (same digest twice) was *not tested*.
+
+| Chaos on GitHub, latest on main (run 46082969482, 2026-11-27) and on #20 (2026-11-30)
+| PASS
+| CI passes, but no check is required on main, so a red run would not have blocked a merge.
+
+| Creusot on GitHub (run 45998209668 on main, 2026-11-27)
+| PASS
+| The workflow is path-filtered: a PR that does not touch `src/civil.rs` or the proof crate has no run. It is not required.
+
+| Canaries (12), here
+| NOT RUN here
+| They need a packed capsule. CI evidence is in #17's run above.
+
+| Kani, Verus, Agda, Rocq, Lean lanes
+| NOT RUN
+| None is installed or pinned. Agda, Rocq and Lean have no idris2x content (template samples only). Kani and Verus are planned, not pinned (PROOF-STATUS).
+
+| `scripts/check-proofs.sh idris2`
+| NOT RUN here
+| Recorded result: FAIL, from the template's `Coaptation.idr` (fix belongs upstream: rsr-template-repo#428).
+|===
+
+== 2. Inventory of open work, and what "done" means for each
+
+=== 2.1 PR #17, `claude/factory-ci`: "Build, prove and attest one capsule per Tier 1 target in CI"
+
+* State: `mergeable=false` (dirty). The last run had 54 success, 7 skipped, 0 failures. All four capsule jobs passed
+  (§1). Attestation is skipped on PRs by design. It stacks #18 (release pipeline: `release.yml`,
+  `scripts/sign-channel.sh`, `docs/RELEASING.adoc`).
+* A local trial merge of `origin/main` conflicts in *only two files*: `.github/workflows/README.adoc` (prose) and
+  `.github/workflows/actions.lock`. The lock is generated: resolve it with `scripts/lock-sync-fix.sh`, never by hand.
+* Done means: rebased or merged onto main with green CI; `factory.yml` runs on main once; the owner has reviewed the
+  release seam (`sign-channel.sh` refusals, the one-draft rule, 90-day expiry); merged by the owner. Follow-ups
+  that are not blockers: `--signer-workflow` or `--source-ref` pinning in `sign-channel.sh` once the first real
+  attestation shows what it records; a measured replacement for the 120-minute factory timeout; an XPASS alarm if
+  `unicode_paths` starts passing (today a known failure is reported, but an upstream fix would go unnoticed).
+
+=== 2.2 PR #20, `codex/idris2x-production-acceptance` (+1605/−343, 44 files)
+
+Failing checks, and their root causes, verified from the job logs and annotations:
+
+[cols="2,4",options="header"]
+|===
+| Check | Root cause
+| `mint-gates` | "1 banned-language source file(s) present" (LANGUAGE-POLICY), i.e. `tests/e2e/sudoku/check.py`
+| `Hypatia` (code scanning) | `tests/e2e/sudoku/check.py:1 cicd_rules: banned_language_file`
+| `Hypatia Neurosymbolic Analysis` | 1 critical finding: the same file
+| `estate-rules` | "committed REPOSITORY-MAP.adoc is stale — run: just repo-map" (new `tools/`, `examples/first-square/`, `tests/e2e/sudoku/`)
+|===
+
+Findings from review that the checks do not catch:
+
+. *The chaos suite now runs Python* (`chaos.sh:219`, `python3 …/check.py`). The gate meant to become required would
+  depend on a banned language. Write the oracle in bash, jq and awk, in Rust (a test), or best in Idris 2 itself as a
+  second, independent implementation (§5).
+. *The line cap is met by compression and by moving code out of `src/`.* `tools/idris2x-verify` (a new workspace crate,
+  about 257 lines) is outside the `src/`-only count. The hand-written `b64` in `src/pin.rs` was replaced by the `base64`
+  crate, and many functions were folded into denser forms. That is the cap steering design (§3.8). Whether a second
+  binary is "the launcher" under the cap is the *owner's* call.
+. *A new dependency on the trust path.* `base64 = "0.23"` now decodes signify keys and signatures in `pin`, with
+  `decode_allow_trailing_bits(true)`. No forgery follows (Ed25519 still checks the bytes), but it makes the encoding
+  malleable, and PROOF-STATUS TRUST-1 scopes the proof to `b64`, a function #20 deletes. TRUST-1 would need a new
+  `ASSUMED` row for `base64`, which #20 does not add. It also adds to the vendored tree (ADR 0013).
+. *It patches the template's `Coaptation.idr` locally*, although BEYOND-REPO records that this fix comes through the
+  template (rsr-template-repo#428) by propagation, never by a local patch. That goes against doctrine 14 (solutions at
+  source).
+. *It edits an Accepted ADR (0005) in place* to describe new behaviour (a per-digest package prefix). A supersession
+  note or a new ADR would preserve the record (I4, "the past never breaks").
+. *The substance is sound and worth keeping.* With `IDRIS2_PREFIX=<store>`, `idris2 --install` wrote into the
+  content-addressed store, which then fails `verify` as `E-HASH-MISMATCH/store-modified`. Moving user packages to
+  `<cache>/packages/sha256-<digest>` repairs a real hole (I2 and I5). The `E-STORE-IO/package-path` case and the
+  `DESTDIR` removal are reasonable. The `store-modified` fix now backs up instead of `rm -rf`, which suits legacy
+  stores that hold user packages.
+. *Process:* the API recorded `examples/first-square/draw` and `tests/first-square.sh` as 100644 (confirmed with
+  `git ls-tree`). The PR merges main into the branch (fine under squash). The body's SCHEMEHEAPDIRS note confirms
+  ADR 0005's reset rather than contradicting it: a compiled program started *outside* the launcher inherits the
+  host's `SCHEMEHEAPDIRS`. That belongs in the user docs ("run compiled programs through `idris2x run` or `exec`, or
+  clear SCHEMEHEAPDIRS"), not in launcher code.
+
+Recommended disposition: *split #20.* (a) The package-prefix isolation, plus the `E-STORE-IO/package-path` case, ADR
+0005 supersession, PROOF-STATUS rows and a regenerated repo map, as one focused PR. (b) The Sudoku acceptance test
+with a non-Python oracle. (c) `idris2x-verify` only after the owner rules on the cap and scope. (d) Drop the
+`Coaptation.idr` patch. (e) Docs and First Square separately. Done means: each part green with its gates, under the
+cap without compression, and reviewed by the owner.
+
+=== 2.3 The nine Phase 2 review points (ROADMAP), each checked against the code here
+
+[cols="1,3,3",options="header"]
+|===
+| # | Point (verified in code) | Done means
+| P1 | `E-NETWORK` labels transport-library error text as lock text (`src/store.rs` `download`) | Label it `host(…)` (ADR 0012). A compile-time label test or a negative doctest pins it.
+| P2 | Temp names by pid: `pin` `idris2x.<pid>.tmp` (`src/pin.rs:55`), `doctor` `.doctor-<pid>` (`src/doctor.rs:20`), selftest `staging/selftest-<pid>` (`src/run.rs:105`) | `O_EXCL` unique names (random suffix or `tempfile`-style retry), with stale-file sweeping; a test that pre-plants the name.
+| P3 | `gc` silently keeps names it did not write (I3) | `gc` lists every kept foreign name (text and JSON); a test.
+| P4 | https→http redirect refusal rests on `ureq` `https_only` with no test of its own (`src/net.rs:58`) | A fixture-server test that redirects https→http and expects a typed refusal.
+| P5 | Prototype lacks 7 checks the Rust `pin` has | Either port them to `scripts/proto/idris2x.sh` and add chaos drills, or *retire the prototype as an oracle* and record why. That is an owner decision (§4 D5).
+| P6 | `E-PIN-DRIFT/channel-changed` was the agent's design call | Owner confirms or reverses it. Record the ruling in an ADR.
+| P7 | `pin` keeps the verified manifest before writing the lock | Owner confirms or reverses it. Record the ruling.
+| P8 | Prototype parity: no capsule lock in `exec`, and it accepts hidden characters in cache paths | Fix in the prototype and add chaos drills, or covered by retiring the prototype (P5).
+| P9 | `exec` waits for its shared lock with no time limit (`src/run.rs` `held`, `lock_shared()`) | Bounded by `IDRIS2X_LOCK_TIMEOUT`, with a typed `E-LOCK-TIMEOUT` case and a test.
+|===
+
+=== 2.4 Unchecked roadmap boxes
+
+* Phase 1. *Chaos suite as gate*: done means the owner applies `Chaos-Gate.json` (and see §3.7). *Factory CI*: done
+  means #17 merged, plus one green `factory.yml` run on main. *Signed channel*: done means a first release has gone
+  through `RELEASING.adoc` end to end, `RELEASE` in `src/pin.rs` is no longer `None` (a launcher release that embeds
+  the root key), and the tag-creation blocker is resolved (§3.7). *DX design applied to every output*: done means an
+  audit that lists outputs not yet in the design system (error messages are covered: `dx-golden.sh` renders every
+  `[[case]]`, see §3.5), and those outputs brought into it. *Dogfood in estate proof lanes*: done means at least one estate
+  repo's proof lane (heron-polyfeed-reader is waiting on it, see §3.10) runs `idris2x exec --locked -- idris2`, with
+  a §6 deviation record.
+* Phase 2: mirrors, hedged fetch, nightly canaries, churn drill, status page; SLSA provenance, SBOM, immutable
+  releases, two-tier keys; overlays, air-gap bundles, runbook triage notes; P1 to P9.
+* Phase 3: bounded maintenance agent, Windows Tier 2, the proof plan.
+
+=== 2.5 TODOs, quarantines and ASSUMED rows
+
+* TODO, FIXME and HACK markers: *none* in `src/`, `tests/*.rs`, `scripts/proto`. (`XXXXXX` hits are `mktemp`
+  templates.)
+* Quarantines: four template ABI modules (`verification/proofs/idris2/ABI/{Layout,Platform,Pointers,Compliance}.idr`).
+  Agda, Rocq and Lean samples are template boilerplate. PROOF-STATUS says they must be "replaced or deleted". Deleting
+  them is an owner decision (doctrine 7). None of them is an idris2x claim.
+* Known failure: canary `unicode_paths` (upstream Idris 2 bug, UPSTREAM-NOTES). It is not yet filed upstream (BEYOND-REPO).
+* `ASSUMED` boundaries in PROOF-STATUS: 7 rows (tar headers, ring SHA-256, ring Ed25519, serde_json, std
+  div_euclid, fcntl, plus OS-level rename and flock rows). #20 would need one more (`base64`).
+* Stale status docs: TEST-NEEDS (45 tests, canaries "not in CI"), READINESS (a template with grade X and
+  placeholders), ADR 0007 still "Proposed" though the launcher is Rust, ADR 0012 "Proposed … the launcher, which
+  does not exist", ADR 0009 cites `.py` generators that are now `.sh`, the deed's `(meta) :type library`,
+  `:languages ()`, `:last-updated 2026-04-11`, the deed's `(anchor) semantic-authority-files` naming four files that do
+  not exist, and empty `(playbook) release-process` and `(neurosym) symbolic-rules`. The ROADMAP's "enable
+  Discussions" is done already (`has_discussions: true`). `vendor.yml`'s timeout still says "not yet measured",
+  though five runs took about 4–6 minutes.
+
+== 3. Aspect-oriented analysis
+
+=== 3.1 Correctness and soundness
+
+* *Now:* typed failures everywhere (`errors.toml` → `errors_gen.rs`); atomic install (stage, verify, one rename,
+  `.complete` last); a reset environment; a capsule lock that survives `execve` (EXEC-2); hidden-character-safe
+  output. The tests are broad (48 + 10 doctests + 128 chaos checks per arm).
+* *Gaps:* P1–P9; #20's store-pollution hole (§2.2.6) is real and unfixed on main; there is no property or fuzz
+  testing of extraction (`tests/fuzz` is a README); mutant runs are by hand and not in CI.
+* *Risks:* line-cap compression lowers readability where it matters most (store, pin, net); the prototype oracle
+  drifts from the Rust launcher (P5, P8).
+* *Done:* P1–P9 closed or ruled; the package-prefix fix merged; extraction fuzzing in CI; the recorded mutants
+  replayed in CI (cargo-mutants on `pin`, `store`, `gc`, `run`).
+
+=== 3.2 Security and supply chain
+
+* *Now:* signify Ed25519 over the channel with a monotonic `channel_version` and `expires`; execution never reads
+  the channel; sha256 on every capsule; containment-checked extraction; Tier 1 crates vendored with cargo deny
+  (ADR 0013); CodeQL, Hypatia, secret scanning and Scorecard run. #17 adds GitHub build attestations and offline
+  owner signing.
+* *Gaps:* no embedded root key (`RELEASE = None`), so today every user must name a channel and key in `idris2x.toml`;
+  no two-tier keys (root offline, short-lived signing key); no SBOM; no published SLSA provenance beyond GitHub
+  attestations; no mirrors or hedged fetch (ADR 0010); no immutable releases yet (the org setting); the
+  `sign-channel.sh` attestation check is not yet pinned to the signer workflow or ref; `capsule.json` is outside
+  `sha256sums.txt` by design (covered by the archive digest only).
+* *Risks:* one root key is a single point of failure (no rotation story); the tag-creation ruleset may block
+  release; macOS capsules are not codesigned or notarized (`targets.toml` notes ad-hoc codesign is needed);
+  Gatekeeper behaviour on a downloaded capsule is untested.
+* *Done (Phase 2):* key ceremony and custody doc; root plus online-signing two-tier keys with a rotation drill; the
+  root key embedded in a launcher release; SBOM (CycloneDX or SPDX) per capsule and launcher; SLSA L3-style
+  provenance verified by `sign-channel.sh` with `--signer-workflow`; immutable releases on; at least one independent
+  mirror exercised by a chaos drill.
+
+=== 3.3 Reproducibility and pinning
+
+* *Now:* Chez by tarball sha256, Idris 2 by tag *and* commit, manylinux by digest, actions pinned by SHA
+  (`actions.lock`), Rust 1.97.0 for releases, Creusot and its solvers pinned, `mise.lock` with checksums.
+* *Gaps:* capsules are *not shown reproducible*: no second build compares digests, and tar mtimes, ownership and
+  order normalisation are unverified; the runner images and opam's transitive packages are unpinned (the workflow
+  says so); `SOURCE_DATE_EPOCH` discipline is unverified.
+* *Done:* the factory builds each target twice (or on two runners) and fails on a digest difference, or records a
+  documented, bounded non-reproducibility; a normalised tar (sorted, `--mtime`, `--owner=0`); a diffoscope report as
+  an artifact on mismatch.
+
+=== 3.4 Formal verification (PROOF-POLICY)
+
+[cols="2,2,3",options="header"]
+|===
+| Obligation | Verifier per policy | State
+| DATE-1 date arithmetic (`src/civil.rs`) | Creusot + Pearlite | `proven` (CI run 45998209668; this container: rerun PASS, 2026-11-30). Verus *not run*, by owner ruling 2026-11-27 (the code is not inside `verus!`).
+| STORE-1 extraction containment (`plain`, `inside`) | Creusot + Pearlite; Verus | `open`. Not run. Whether either can model `std::path::Components` is unchecked. The fallback is a contract over a component list.
+| STORE-2 verify-before-rename ordering (`fill`) | Creusot + Pearlite; Verus | `open`. Not run.
+| ENV-1 environment reset (`code`, `reset`) | Creusot + Pearlite; Verus | `open`. Not run. `Command` is a boundary.
+| GC-1 `digest` recogniser and removal order | Creusot + Pearlite; Verus | `open`. Not run.
+| TRUST-1 signify decode plus order in `pin` | Creusot + Pearlite; Verus | `open`. Not run. Its scope (`b64`) is deleted by #20.
+| EXEC-1 `plain` lexical containment | Creusot + Pearlite; Verus | `open`. Not run.
+| EXEC-2 the one `unsafe` (`fcntl`) | *Kani* (unsafe or FFI seam), plus Creusot and Verus on ordering | `open`. Kani is not installed or pinned. The kernel is `ASSUMED`.
+| DX-PROV-1 provenance model | Idris 2 | `proven` by hand on 2026-11-17. No headless receipt.
+| DX-PROV-2 Rust msg module | Creusot + Pearlite; Verus | `open`. Tests and a source check only.
+| idris2x's ABI: `idris2x.lock`, `capsule.json`, `channel-v1` | *Idris 2* (APIs and ABIs) | *No claim exists.* ESTATE-INTEGRATION proposes total decoders. This is the largest policy gap.
+| Theory (Agda, Rocq, Lean) | Agda, rechecked in Rocq and Lean | *Inapplicable today*: idris2x has no theory theorem. The template samples are not claims. No PWG applies.
+|===
+
+* *Risk:* Verus is unpinned everywhere. Using Creusot and Verus together would not make two independent witnesses
+  (§1.2), so plan scopes for both, but do not count them twice.
+* *Done (for "complete"):* receipts (headless, pinned, in CI) for STORE-1, STORE-2, TRUST-1, EXEC-1 and GC-1 under
+  Creusot, with Verus run or recorded as unsupported per scope with its reason; Kani on `held`; an Idris 2 ABI
+  module for the lock, capsule and channel formats, checked in CI through idris2x itself (dogfood); DX-PROV-1 given
+  a headless receipt.
+
+=== 3.5 DX and error messages
+
+* *Now:* ADR 0009/0012 error taxonomy as data with generated runbooks and issue forms; two message styles; hidden
+  characters rendered safely; `--json` error files; `doctor`, `selftest`.
+* *Gaps:* error messages already have a golden test: `scripts/proto/dx-golden.sh --check` renders every
+  `[[case]]` in both styles and three forms through both launchers and compares against
+  `docs/dx/ERROR-CATALOGUE-RENDERED.adoc` in `wiki-sync.yml` (corrected 2026-11-30; the first version of this report
+  missed it). Non-error output (`doctor`, `env`, `gc`, `help`) has no rendered-page contract;
+  the chaos suite runs those commands (8 calls) but checks exit codes and selected lines, not their whole text. The
+  Phase 1 box "DX design system applied to every output" is open; the compiled-program environment note
+  (SCHEMEHEAPDIRS) is missing from the docs; ROADMAP Phase 1 asks for a first-use observation session, which #20 calls
+  "an observed first-use session" and has not happened.
+* *Done:* a golden contract for non-error output too; one observed first-use session
+  written up; Getting-Started tested end to end from a clean machine.
+
+=== 3.6 Portability
+
+* *Now:* four Tier 1 targets build and prove on GitHub runners (#17), with a Linux glibc floor measured at 2.17.
+* *Gaps:* macOS minimum (13.0) is declared, not tested (runners are macOS 15); `macos-15-intel` sunsets around 2027;
+  Windows Tier 2 is Phase 3 (the `vcruntime`, `MAX_PATH`, no-symlink and `idris2.cmd` path obligations in
+  BEYOND-REPO); musl and Alpine are not targeted (fine, but should be stated as IS-NOT or Tier 3).
+* *Done:* the floor tested in an old-glibc container and on the oldest supported macOS, or the claim lowered to what
+  was tested; an x86_64-darwin fallback plan chosen (cross boot files, or demote); Windows as a separate ADR and
+  milestone.
+
+=== 3.7 CI and governance
+
+* *Now:* about 45 workflows. Rulesets in force on `main` come only from the org: PR required, signed commits, linear
+  history, no deletion or force-push, secret-scanning resolution. *No required status checks* (the Tag-Floor
+  `required_status_checks` list is empty). Repo settings allow merge commits and rebase merges, although linear
+  history is required (squash-only is the canon). Actions ran normally on 2026-11-30; billing does not affect
+  anything today.
+* *Gaps and risks:* any red check can be merged past; `Chaos-Gate.json` alone would leave Rust CI, estate-rules and
+  the gates #20 fails all advisory; `chaos-gate.sh` checks that the four arms agree on N but does not pin N (128), so
+  dropping the same check from every arm passes silently (that goes against "no silent shrink"); the Creusot path
+  filter means a refactor of `civil.rs` callers (for example `pin.rs`) is never re-proved; `EstateTagging` likely
+  blocks tag creation; billing exposure stays a single point of failure for every gate (there is no self-hosted or
+  Forgejo fallback lane, although `mirror.yml` mirrors to other forges).
+* *Done:* the owner applies a required-checks ruleset naming at least `chaos`, Rust CI, estate-rules, mint-gates
+  and the secret scan; `chaos-gate.sh` pins the expected count (or a manifest of check IDs, §5); a decision on
+  Creusot as required (unfiltered or always-run); squash-only merge settings; the tag rule resolved for `v*` tags.
+
+=== 3.8 Maintainability
+
+* *Now:* 1,999 of 2,000 own lines; 43 normal-dependency crates in the lock (`cargo tree -e normal`); vendored Tier 1
+  crates; generators for errors, runbooks and issue forms.
+* *Gaps and risks:* *the cap is at its limit.* Every further fix (P1–P9 alone need perhaps 60–150 lines) forces
+  compression, moving code into dependencies, or new binaries. #20 shows all three. That conflicts with "built to
+  keep working after its maintainer stops": dense code and more dependencies make abandonment harder to survive.
+  The prototype (`scripts/proto/idris2x.sh`) is a second implementation to maintain.
+* *Done:* an owner ruling on the cap (§4 D2): what it counts (are tests in `src/` counted? are `tools/` binaries
+  counted?) and whether to raise it, keep it, or count differently (for example, exclude `msg.rs` policy tables).
+  Then undo the compression.
+
+=== 3.9 Accessibility of docs and output
+
+* *Now:* AsciiDoc throughout; plain-language error stories; hidden characters made visible; a JSON mode for tools
+  and screen-reader pipelines; an "Adjust" contractile exists.
+* *Gaps:* the code honours `NO_COLOR`, `TERM=dumb` and `COLUMNS` (`src/msg.rs:179-195`), and `dx-golden.sh`
+  fixes `COLUMNS=80`, but no Rust test or chaos drill covers `NO_COLOR` or `TERM=dumb` (grep of `tests/*.rs` and
+  `chaos.sh`); docs are long and dense (the wiki is good, but no reading-level pass has
+  been done); the error catalogue in rendered form is about 130 lines in #20.
+* *Done:* tests or chaos drills under `NO_COLOR=1`, `TERM=dumb`, `LANG=C`, a narrow `COLUMNS`; an Adjust contractile check
+  wired in; one plain-language review of the Getting-Started path.
+
+=== 3.10 Ecosystem fit and boundaries
+
+* *Consumers found (GitHub code search, default branches):* `hyperpolymath/heron-polyfeed-reader` (its `zig-ci.yml`
+  says "regenerating … needs idris2, which CI does not have until idris2x"), `hyperpolymath/rsr-template-repo`
+  (ADR 0004 on shared proof cores; #428 pilot names idris2x), and fleet-ledger and mpsci schedules. *No repo
+  consumes idris2x yet.* `proven-tests.yml` across the estate still never installs Idris 2.
+* *The guix-channel overlap:* Guix has no idris2 package (ESTATE-INTEGRATION). PROVISIONING says that proof
+  toolchains come from Guix or a container, or else a recorded deviation. idris2x is the "deviation" route until
+  PROOF-POLICY §6 names it, or until a Guix package wraps an idris2x capsule. Decide which is the canonical source
+  for Idris 2 in the estate, so the two do not compete (§4 D7).
+* *prover-images:* a container image that bakes an idris2x lock plus capsule would give proof lanes one pinned image.
+  It must stay *downstream* (it consumes capsules) so that IS-NOT "official distribution" holds.
+* *IS and IS-NOT:* #20's `idris2x-verify` and the package-prefix work stay inside IS (verifying and running). Watch
+  that the per-digest package prefix does not grow into package management (IS-NOT: pack). Keep it to "where Idris
+  writes, so the store stays clean", with no resolution, fetching or versioning of packages.
+* *Name collision:* `c4augustus/adjuncta` has an unrelated `bin/bash/idris2x`. It is low risk, but note it before
+  publishing to registries (mise and aqua).
+
+== 4. Synthesis
+
+=== 4.1 What "complete" should mean
+
+[cols="1,3,2",options="header"]
+|===
+| Option | Scope | Assessment
+| A. Phase 1 only | #17 merged; first signed release; chaos and core checks required; #20's hole fixed; DX golden tests for non-error output; one estate proof lane dogfooding | The *dependable* option: it ships something usable in about 2–3 weeks (estimate), but leaves the trust layer thin (one key, no mirrors), against "built to survive abandonment".
+| *B. Phases 1 and 2, with Phase 3's proof plan pulled forward (MOST ELEGANT / CORRECT — recommended)* | A, plus the trust layer (two-tier keys, mirrors, SBOM and provenance, immutable releases, reproducibility check), P1–P9 closed, the Creusot receipts for STORE, TRUST, EXEC and GC, Kani on `held`, the Idris 2 ABI module for lock, capsule and channel | It meets the IS clause ("verified … keep working after its maintainer stops") in full. The proofs pulled forward are cheap compared with their value, because the scopes are already written in PROOF-STATUS. Estimate: 5–8 weeks of agent time, plus owner ceremonies.
+| C. All three phases | B, plus the maintenance agent and Windows Tier 2 | Windows is a separate product-sized effort (wrappers, `MAX_PATH`, no symlinks), and the agent needs months of human-only operation first. Folding them in delays the handover to ijson-jcs by months. Better as separately tracked follow-ons.
+|===
+
+*Recommendation: B*, which is also the labelled elegant arm. Declare "idris2x complete" when B's checklist is green,
+and track Windows Tier 2 and the maintenance agent as named follow-ons (`incubating` → `active`). This report departs
+from no labelled arm.
+
+=== 4.2 Critical path
+
+. Owner: resolve tag creation (EstateTagging) and add required status checks. *Nothing ships, and no gate means
+  anything, until then.*
+. #17 rebased (mechanical) → merged by the owner → `factory.yml` green on main.
+. The cap ruling (D2), because every later code change depends on it.
+. #20 split. The package-prefix fix lands, with `ASSUMED` and TRUST-1 rows updated.
+. First release rehearsal: tag → draft → `sign-channel.sh` → publish; then a launcher release with the embedded root key.
+. Dogfood one estate proof lane.
+. The trust layer (keys, mirrors, SBOM, reproducibility) and the proof receipts, in parallel.
+
+=== 4.3 Ordered work packages (efforts are *estimates*)
+
+[cols="1,4,1,1",options="header"]
+|===
+| WP | Content | Effort (est.) | Model
+| WP0 | Owner actions in §4.4 | owner hours | owner
+| WP1 | Rebase #17 onto main: resolve `actions.lock` with `lock-sync-fix.sh`, merge README prose, CI green | 1–2 h | Sonnet
+| WP2 | Fix #20's gates *or* split it (recommended): oracle without Python, `just repo-map`, restore 100755 modes, drop the Coaptation patch, update ADR 0005 by supersession, PROOF-STATUS rows | 1–2 days | Sonnet for gates; Opus for the split and design review
+| WP3 | Status hygiene: TEST-NEEDS, READINESS (first real CRG), ADR 0007 and 0012 status, ADR 0009 generators, deed `(meta)`, `(anchor)` and `(playbook)` drift, the ROADMAP "Discussions" item, `vendor.yml` timeout | 0.5–1 day | Sonnet / Haiku
+| WP4 | `chaos-gate.sh` pins the expected count or an ID manifest; XPASS alarm for `unicode_paths` | 0.5 day | Sonnet
+| WP5 | P1–P9 (P6 and P7 rulings first; P5 and P8 depend on D5) | 3–5 days | Opus
+| WP6 | First release rehearsal plus a launcher release with the embedded key; `--signer-workflow` pin | 2–3 days + owner | Opus + owner
+| WP7 | Dogfood: one estate proof lane on idris2x, with a §6 deviation record; PROOF-POLICY §6 change request | 2–3 days | Sonnet (lane) / Opus (canon text)
+| WP8 | Trust layer: two-tier keys, mirror plus chaos drill, SBOM, immutable releases, reproducibility double-build | 2–3 weeks | Opus (design) / Sonnet (CI)
+| WP9 | Proof receipts: Creusot for STORE-1, STORE-2, TRUST-1, EXEC-1, GC-1; Verus pinned and run or ruled out per scope; Kani on `held`; Idris 2 ABI module; DX-PROV-1 headless | 2–4 weeks | Opus
+| WP10 | DX: golden text for non-error output, an observed first-use session, accessibility drills (§3.9) | 1 week | Sonnet + owner session
+|===
+
+=== 4.4 Owner-only actions (decisions to bring to the selector)
+
+* *D1* Required status checks on `main`: which contexts (recommended: `chaos`, Rust CI, estate-rules, mint-gates,
+  secret scan; Creusot if made unfiltered). Applying `Chaos-Gate.json` alone is the minimum.
+* *D2* Line cap: keep it at 2,000, raise it, or redefine what it counts (do `tools/` binaries count? does generated
+  or table code count?). #20's compression should be undone either way.
+* *D3* Definition of complete: A, B (recommended and labelled elegant) or C (§4.1).
+* *D4* #20: split as in §2.2 (recommended), fix in place, or close and re-open as focused PRs.
+* *D5* The prototype: keep it as a second oracle (port the 7 checks, P5 and P8), or retire it and pin behaviour with
+  the Rust suite plus property tests.
+* *D6* P6 and P7: confirm or reverse the agent's design calls.
+* *D7* The estate's canonical source of Idris 2: idris2x capsules via the PROOF-POLICY §6 amendment, a Guix package
+  wrapping capsules, or both with a stated precedence.
+* Non-decision owner actions: the EstateTagging creation rule for `v*` tags (org); merge #17 and #20 parts; key
+  generation and custody; the immutable-releases org setting; bestpractices.dev registration; squash-only settings.
+
+=== 4.5 Suited to a cheaper Sonnet helper (doctrine 16)
+
+WP1 (rebase #17), the gate part of WP2 (repo map, modes, an awk oracle), WP3 (status-file hygiene), WP4 (count pin),
+the CI half of WP7 and WP8, and the mechanical part of WP10's golden files. Keep Opus for the #20 design split, P1–P9,
+WP6 key and trust design, and WP9 proofs.
+
+== 5. Tropes, types and proofs that close a class of problems
+
+* *Check-ID manifest as a type, not a count:* the chaos suite emits stable IDs, and the gate compares the set against a
+  committed manifest (missing ID = fail, unexpected ID = fail, `xfail` ID that passes = XPASS fail). This closes
+  silent shrink, silent growth and silent upstream fixes (`unicode_paths`) at once. The same shape suits canaries and
+  proof MANIFESTs.
+* *Session types or a typestate for `pin` and `install`:* encode "verified" in the type (`Manifest<Unverified>` →
+  `verify` → `Manifest<Verified>`; `Stage<Checked>` is the only thing `rename` takes). TRUST-1 and STORE-2 become
+  compile-time facts, and the Creusot obligation shrinks to the transitions. `msg.rs` already uses this trope
+  (`Txt<Checked>`), so extend it.
+* *Total decoders in Idris 2 for the three wire formats* (lock, `capsule.json`, `channel-v1`): one ABI module,
+  generated JSON Schema checked against it, and the Rust decoders differential-tested against an Idris-compiled
+  decoder that runs *through idris2x* (dogfood). This closes the "APIs and ABIs → Idris 2" policy gap and format drift.
+* *Second independent implementation as oracle:* instead of Python, write the Sudoku and other acceptance oracles in
+  Idris 2 with a proof that the oracle's enumeration is complete (288 grids). That makes the test independent *and*
+  proof-carrying, and it exercises the toolchain under test.
+* *Containment as a lemma over component lists:* state `plain` and `inside` over `Vec<Component>` (abstracting
+  `std::path`), prove them once in Creusot, and reuse them for STORE-1 and EXEC-1, a single proof for two claims.
+* *Provenance labels for lock text* (P1) are an instance of the ADR 0012 lattice. Add the missing compile-fail
+  doctest, and the class "wrong label on host text" is closed by the type checker.
+* *Line cap as a measure, not a gate:* measure "own complexity" (for example, functions × branches, or dependency
+  count plus lines) so that a cap cannot be gamed by compression or by moving code to dependencies.
+* *Choreographic statement of "execution never reads the channel"* (BEYOND-REPO): a statement in the estate's proof
+  route would make ADR 0008's split a checked property. It is research, not planned.
+
+== 6. Items beyond this repository (for the owner's tracking list)
+
+[cols="2,4",options="header"]
+|===
+| Where | Item
+| metadatastician org rulesets | `EstateTagging` `creation` rule on `~ALL` tags with no bypass: likely blocks `v*` release tags. Decide a `v*` carve-out or a release-actor bypass.
+| metadatastician org settings | Immutable releases; squash-only merge as the default; a required-checks pattern for estate repos.
+| `metadatastician/standards` | PROOF-POLICY §6: list "idris2x lock (sha256-pinned capsule, signed channel)" as a sanctioned route. Estate Ed25519 wire format and key custody. A "line cap" metric definition. The "no generated text upstream" rule for Idris 2 (upstream AI policy). Errors-as-data (`errors.toml` schema 2) as an estate pattern. LANGUAGE-POLICY reminder for agent-authored tests (#20's Python).
+| `hyperpolymath/rsr-template-repo` | #428 (`Coaptation.idr` non-covering) to land and propagate; the mint defects listed in BEYOND-REPO (1a, 1–5); `proven-tests.yml` should install Idris 2 via idris2x once it is released.
+| guix-channel | Decide the overlap: a Guix package that wraps an idris2x capsule, or idris2x stays the §6 deviation route (D7).
+| prover-images | A proof-lane image built from an idris2x lock plus capsule, downstream of releases.
+| `hyperpolymath/heron-polyfeed-reader` | The first dogfood consumer: its seam regeneration waits on idris2 in CI.
+| `metadatastician/mathesis` | Ingest PROOF-STATUS rows; DATE-1's receipt is a GitHub run with limited log retention, so a receipt-archiving convention is needed.
+| Upstream Idris 2 | File the non-ASCII path bug (repro in UPSTREAM-NOTES) *by a human* (upstream refuses AI-generated issues); watch #3857, #3295 and #3778.
+| GitHub runners | `macos-15-intel` retirement around 2027: choose the x86_64-darwin fallback.
+| mise or aqua registry | Publish the launcher after the first release, so estate repos get an independent hash path.
+| Billing | Metadatastician payments: no failure observed today, but every gate depends on hosted Actions; consider a Forgejo or self-hosted fallback for the required gates.
+|===
