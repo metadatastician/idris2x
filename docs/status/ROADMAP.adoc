@@ -17,6 +17,22 @@ The Creusot proof of the date arithmetic (DATE-1) also runs on GitHub, in `.gith
 run passed on 2026-11-27 (run 45988074983). It is not a required check.
 Nothing is released, and no capsule is published.
 
+== Definition of complete
+
+Owner ruling, 2026-11-30 (option B of `docs/recon/IDRIS2X-RECON-2026-11-30.adoc` §4.1): idris2x is complete when
+Phases 1 and 2 are done *and* the proof plan is pulled forward from Phase 3. That means:
+
+* every Phase 1 and Phase 2 box below is checked;
+* the nine Phase 2 review points are each fixed or ruled on;
+* Creusot receipts (headless, pinned, in CI) exist for STORE-1, STORE-2, TRUST-1, EXEC-1 and GC-1, and Verus is run
+  on each scope or recorded as unsupported there, with the reason;
+* Kani has checked the `unsafe` seam in `held` (EXEC-2);
+* an Idris 2 ABI module covers `idris2x.lock`, `capsule.json` and `channel-v1`, checked in CI through idris2x itself;
+* DX-PROV-1 has a headless receipt.
+
+Windows Tier 2 and the bounded maintenance agent stay in Phase 3 as tracked follow-ons. They are not part of
+"complete".
+
 == Milestones
 
 === Phase 0 — Spike (done)
@@ -58,8 +74,10 @@ Nothing is released, and no capsule is published.
 ** `exec` waits for its shared capsule lock with no time limit, so it waits as long as an install or `gc` holds the
    capsule.
 
-=== Phase 3 — Autonomy
-* [ ] Bounded maintenance agent (human-only first month), Windows Tier 2, proofs per the proof plan
+=== Phase 3 — Autonomy (follow-ons, outside "complete")
+* [ ] Bounded maintenance agent (human-only first month)
+* [ ] Windows Tier 2
+* The proof plan moved into the definition of complete (owner ruling, 2026-11-30).
 
 == Next actions
 

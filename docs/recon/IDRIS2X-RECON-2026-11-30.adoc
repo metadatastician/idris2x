@@ -189,9 +189,9 @@ cap without compression, and reviewed by the owner.
 * Phase 1. *Chaos suite as gate*: done means the owner applies `Chaos-Gate.json` (and see §3.7). *Factory CI*: done
   means #17 merged, plus one green `factory.yml` run on main. *Signed channel*: done means a first release has gone
   through `RELEASING.adoc` end to end, `RELEASE` in `src/pin.rs` is no longer `None` (a launcher release that embeds
-  the root key), and the tag-creation blocker is resolved (§3.7). *DX design applied to every output*: done means a
-  golden-text test per error case (today only the chaos suite and `dx-golden.sh` cover part of this), and an audit
-  that lists outputs not yet in the design system. *Dogfood in estate proof lanes*: done means at least one estate
+  the root key), and the tag-creation blocker is resolved (§3.7). *DX design applied to every output*: done means an
+  audit that lists outputs not yet in the design system (error messages are covered: `dx-golden.sh` renders every
+  `[[case]]`, see §3.5), and those outputs brought into it. *Dogfood in estate proof lanes*: done means at least one estate
   repo's proof lane (heron-polyfeed-reader is waiting on it, see §3.10) runs `idris2x exec --locked -- idris2`, with
   a §6 deviation record.
 * Phase 2: mirrors, hedged fetch, nightly canaries, churn drill, status page; SLSA provenance, SBOM, immutable
@@ -290,11 +290,15 @@ cap without compression, and reviewed by the owner.
 
 * *Now:* ADR 0009/0012 error taxonomy as data with generated runbooks and issue forms; two message styles; hidden
   characters rendered safely; `--json` error files; `doctor`, `selftest`.
-* *Gaps:* there is no per-case golden test of rendered text for every `[[case]]` (the chaos suite covers a subset);
-  the Phase 1 box "DX design system applied to every output" is open; the compiled-program environment note
+* *Gaps:* error messages already have a golden test: `scripts/proto/dx-golden.sh --check` renders every
+  `[[case]]` in both styles and three forms through both launchers and compares against
+  `docs/dx/ERROR-CATALOGUE-RENDERED.adoc` in `wiki-sync.yml` (corrected 2026-11-30; the first version of this report
+  missed it). Non-error output (`doctor`, `env`, `gc`, `help`) has no rendered-page contract;
+  the chaos suite runs those commands (8 calls) but checks exit codes and selected lines, not their whole text. The
+  Phase 1 box "DX design system applied to every output" is open; the compiled-program environment note
   (SCHEMEHEAPDIRS) is missing from the docs; ROADMAP Phase 1 asks for a first-use observation session, which #20 calls
   "an observed first-use session" and has not happened.
-* *Done:* a golden file per error case generated from `errors.toml`, checked in CI; one observed first-use session
+* *Done:* a golden contract for non-error output too; one observed first-use session
   written up; Getting-Started tested end to end from a clean machine.
 
 === 3.6 Portability
@@ -372,7 +376,7 @@ cap without compression, and reviewed by the owner.
 [cols="1,3,2",options="header"]
 |===
 | Option | Scope | Assessment
-| A. Phase 1 only | #17 merged; first signed release; chaos and core checks required; #20's hole fixed; DX golden tests; one estate proof lane dogfooding | The *dependable* option: it ships something usable in about 2–3 weeks (estimate), but leaves the trust layer thin (one key, no mirrors), against "built to survive abandonment".
+| A. Phase 1 only | #17 merged; first signed release; chaos and core checks required; #20's hole fixed; DX golden tests for non-error output; one estate proof lane dogfooding | The *dependable* option: it ships something usable in about 2–3 weeks (estimate), but leaves the trust layer thin (one key, no mirrors), against "built to survive abandonment".
 | *B. Phases 1 and 2, with Phase 3's proof plan pulled forward (MOST ELEGANT / CORRECT — recommended)* | A, plus the trust layer (two-tier keys, mirrors, SBOM and provenance, immutable releases, reproducibility check), P1–P9 closed, the Creusot receipts for STORE, TRUST, EXEC and GC, Kani on `held`, the Idris 2 ABI module for lock, capsule and channel | It meets the IS clause ("verified … keep working after its maintainer stops") in full. The proofs pulled forward are cheap compared with their value, because the scopes are already written in PROOF-STATUS. Estimate: 5–8 weeks of agent time, plus owner ceremonies.
 | C. All three phases | B, plus the maintenance agent and Windows Tier 2 | Windows is a separate product-sized effort (wrappers, `MAX_PATH`, no symlinks), and the agent needs months of human-only operation first. Folding them in delays the handover to ijson-jcs by months. Better as separately tracked follow-ons.
 |===
@@ -407,7 +411,7 @@ from no labelled arm.
 | WP7 | Dogfood: one estate proof lane on idris2x, with a §6 deviation record; PROOF-POLICY §6 change request | 2–3 days | Sonnet (lane) / Opus (canon text)
 | WP8 | Trust layer: two-tier keys, mirror plus chaos drill, SBOM, immutable releases, reproducibility double-build | 2–3 weeks | Opus (design) / Sonnet (CI)
 | WP9 | Proof receipts: Creusot for STORE-1, STORE-2, TRUST-1, EXEC-1, GC-1; Verus pinned and run or ruled out per scope; Kani on `held`; Idris 2 ABI module; DX-PROV-1 headless | 2–4 weeks | Opus
-| WP10 | DX: golden text per error case, an observed first-use session, accessibility drills (§3.9) | 1 week | Sonnet + owner session
+| WP10 | DX: golden text for non-error output, an observed first-use session, accessibility drills (§3.9) | 1 week | Sonnet + owner session
 |===
 
 === 4.4 Owner-only actions (decisions to bring to the selector)
