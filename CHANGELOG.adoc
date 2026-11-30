@@ -124,6 +124,11 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
   with the template's `deny.toml`. The workflow has not run on GitHub yet and is not a required check. Run locally,
   `cargo deny` passes all four checks. `webpki-root-certs` 1.0.12 is `CDLA-Permissive-2.0`; the owner allowed
   that licence for that one crate (2026-11-27), and `deny.toml` carries it as a crate-scoped exception.
+* `idris2x pin` writes `idris2x.lock` as I-JSON in JCS form (RFC 8785) with one final newline, instead of indented JSON
+  (owner ruling 2026-11-30), so a lock has one canonical byte form. *Migration:* nothing to do. Every launcher reads
+  both forms, and the next `idris2x pin` rewrites an indented lock canonically; the change shows as a one-time diff of
+  the whole file. `tests/lock_jcs_test.sh` checks the bytes with `scripts/check-ijson-jcs.sh`, with two negative
+  controls.
 
 ==== Not yet
 
