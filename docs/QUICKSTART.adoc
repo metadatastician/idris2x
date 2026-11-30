@@ -43,14 +43,14 @@ has three rows of stars. Change the number in `draw 3` to choose its starting si
 == Prepare a private preview
 
 Use a launcher built for the recipient's machine and an Idris 2 capsule from
-a channel you trust. The tested capsule contains Idris 2 0.7.0 and Chez 10.0.0
+a channel you trust. The capsule this guide was checked with contains Idris 2 0.8.0 and Chez Scheme 10.4.1
 and requires glibc 2.38 or later. The recipient also needs Bash, standard
 coreutils, writable `/tmp` for the build, and a writable cache on a filesystem that permits execution. Editing requires a writable source file. The launcher uses `getconf` to check glibc
 (`libc-bin` on Ubuntu and Debian). Debian 12 has glibc 2.36 and the capsule is rejected
 with `E-GLIBC-FLOOR`.
 
 Set `channel_project` to the absolute path to a project whose `idris2x.toml`
-selects Idris 2 0.7.0 and gives the trusted channel's manifest URL and public key.
+selects Idris 2 0.8.0 and gives the trusted channel's manifest URL and public key.
 From the idris2x checkout run the following with Rust 1.89 or newer. The
 `pin` command checks the manifest's signature before writing the lock.
 
@@ -63,7 +63,7 @@ From the idris2x checkout run the following with Rust 1.89 or newer. The
   launcher="$PWD/target/release/idris2x"
   (
     cd "$channel_project"
-    "$launcher" pin 0.7.0
+    "$launcher" pin 0.8.0
     "$launcher" fetch -o capsule.tar.gz
   )
   mkdir first-square
