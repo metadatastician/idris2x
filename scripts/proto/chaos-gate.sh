@@ -11,9 +11,17 @@
 #     the suite quietly drops about 10 checks);
 #   - a binary is missing;
 #   - a run does not end with a `== RESULT: N passed, M failed` line, or M is not 0, or its exit status is not 0;
-#   - the two N differ, or differ from the count in scripts/proto/chaos.expected (ADR 0016: a stopgap until the
-#     check-ID manifest; a change that adds or removes drills updates that file in the same pull request).
-# Env: CHAOS_GATE_WORK (parent of the work directories; default a fresh mktemp -d), PORT_BASE (default 8099).
+#   - the two N differ;
+#   - the check IDs a run recorded differ from scripts/proto/chaos-manifest.txt (which replaces the count stopgap
+#     chaos.expected of ADR 0016): an ID the manifest lists is missing (a drill was deleted, renamed or skipped), an ID it
+#     does not list appears (a drill was added without being announced), an ID repeats, or the recorded passes and failures
+#     do not add up to the RESULT line. A change that adds, renames or removes a drill updates the manifest in the same pull
+#     request;
+#   - a check the manifest marks XFAIL (an expected failure) passes: an XPASS. The upstream bug it documents is gone and a
+#     person has to move the check to the passing set. A failing XFAIL check is not a gate failure; any other failure is.
+# Manifest lines: "ID" (must pass) or "ID XFAIL" (must fail); "#" starts a comment.
+# Env: CHAOS_GATE_WORK (parent of the work directories; default a fresh mktemp -d), PORT_BASE (default 8099),
+#   CHAOS_MANIFEST (default scripts/proto/chaos-manifest.txt; tests point it at a doctored copy).
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
 die() { echo "chaos-gate: FAIL: $*" >&2; exit 1; }
@@ -24,10 +32,8 @@ chez_prefix=$1; idris2_prefix=$2; chez_src=$3; idris2_src=$4
 [ -d "$idris2_prefix" ] || die "IDRIS2_PREFIX is not a directory: $idris2_prefix (the suite would drop about 10 checks)"
 [ -d "$chez_src" ] || die "CHEZ_SRC is not a directory: $chez_src"
 [ -d "$idris2_src" ] || die "IDRIS2_SRC is not a directory: $idris2_src"
-expected_file=$here/chaos.expected
-[ -f "$expected_file" ] || die "missing $expected_file (the expected pass count, ADR 0016)"
-expected=$(tr -d " \t\r\n" < "$expected_file")
-[[ "$expected" =~ ^[0-9]+$ ]] || die "$expected_file must hold one whole number, not: $expected"
+manifest=${CHAOS_MANIFEST:-$here/chaos-manifest.txt}
+[ -s "$manifest" ] || die "missing or empty manifest: $manifest"
 rust_bin=$root/target/release/idris2x; fixture=$root/target/release/examples/fixture_server
 [ -x "$rust_bin" ] || die "missing $rust_bin (cargo build --locked --release --bin idris2x)"
 [ -x "$fixture" ] || die "missing $fixture (cargo build --locked --release --example fixture_server)"
@@ -37,7 +43,8 @@ results=(); counts=(); bad=0; n=0
 for style in a b; do
   label="rust/$style"; dir="$work/rust-$style"; mkdir -p "$dir"
   echo "== chaos: $label (port $((port+n)))"
-  IDRIS2X_STYLE=$style IDRIS2X_BIN=$rust_bin FIXTURE_SERVER=$fixture CHAOS_WORK=$dir PORT=$((port+n)) \
+  : > "$dir/ids.tsv"
+  CHAOS_IDS=$dir/ids.tsv IDRIS2X_STYLE=$style IDRIS2X_BIN=$rust_bin FIXTURE_SERVER=$fixture CHAOS_WORK=$dir PORT=$((port+n)) \
     "$here/chaos.sh" "$chez_prefix" "$idris2_prefix" "$chez_src" "$idris2_src" 2>&1 | tee "$dir/log.txt"
   rc=${PIPESTATUS[0]}
   line=$(grep -E '^== RESULT: [0-9]+ passed, [0-9]+ failed' "$dir/log.txt" | tail -n 1)
@@ -47,16 +54,20 @@ for style in a b; do
   p=$(printf '%s\n' "$line" | sed -E 's/^== RESULT: ([0-9]+) passed, ([0-9]+) failed.*/\1/')
   f=$(printf '%s\n' "$line" | sed -E 's/^== RESULT: ([0-9]+) passed, ([0-9]+) failed.*/\2/')
   results+=("$label: $p passed, $f failed (exit $rc)"); counts+=("$p")
-  [ "$f" = 0 ] && [ "$rc" = 0 ] || { echo "chaos-gate: $label: failures or non-zero exit" >&2; bad=1; }
+  # The manifest decides what a failure is: only a check marked XFAIL may fail, and it must.
+  problems=$("$here/chaos-manifest-check.sh" "$manifest" "$dir/ids.tsv")
+  if [ $? != 0 ]; then printf 'chaos-gate: %s: check IDs differ from %s\n' "$label" "$manifest" >&2; printf '    %s\n' "$problems" >&2; bad=1
+  else echo "chaos-gate: $label: $problems"; fi
+  recorded=$(wc -l < "$dir/ids.tsv")
+  [ "$recorded" = "$((p+f))" ] || { echo "chaos-gate: $label: recorded $recorded check IDs but the RESULT line counts $((p+f))" >&2; bad=1; }
+  xf=$(grep -c 'FAIL$' "$dir/ids.tsv")
+  if [ "$xf" = 0 ]; then [ "$rc" = 0 ] || { echo "chaos-gate: $label: failures or non-zero exit" >&2; bad=1; }
+  else [ "$f" = "$xf" ] && [ "$rc" != 0 ] || { echo "chaos-gate: $label: failed checks and exit status disagree" >&2; bad=1; }; fi
   n=$((n+1))
 done
 echo; echo "== chaos-gate results"; printf '   %s\n' "${results[@]}"
 for c in "${counts[@]}"; do
   [ "$c" = "${counts[0]}" ] || { echo "chaos-gate: pass counts differ across runs: ${counts[*]}" >&2; bad=1; break; }
 done
-if [ "${counts[0]}" != "$expected" ]; then
-  echo "chaos-gate: ${counts[0]} checks passed; scripts/proto/chaos.expected says $expected" >&2
-  echo "chaos-gate: a change that adds or removes drills updates chaos.expected in the same pull request" >&2; bad=1
-fi
 [ "$bad" = 0 ] || die "the chaos gate failed"
-echo "chaos-gate: OK, ${#counts[@]} runs of ${counts[0]} passed, 0 failed, as chaos.expected says"
+echo "chaos-gate: OK, ${#counts[@]} runs of ${counts[0]} passed, 0 failed, check IDs as the manifest says"

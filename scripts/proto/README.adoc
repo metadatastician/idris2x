@@ -5,7 +5,7 @@
 [NOTE]
 ====
 `idris2x.sh` is *retired* as an oracle (ADR 0016, 2026-11-30). The chaos gate (`chaos-gate.sh`) runs `chaos.sh`
-against the Rust launcher only, in both message styles, and checks the pass count against `chaos.expected`.
+against the Rust launcher only, in both message styles, and checks every check ID against `chaos-manifest.txt`.
 `make-capsule.sh`, `chaos.sh`, `dx-golden.sh`, `render.jq` and `clean.jq` are still in use.
 ====
 

@@ -20,12 +20,18 @@ FIXTURE_SERVER=target/release/examples/fixture_server \
 ----
 
 In CI, `.github/workflows/chaos.yml` builds both toolchains from the pinned sources and runs `scripts/proto/chaos-gate.sh`:
-two runs (the Rust launcher, in message styles a and b), which must both pass with the count in
-`scripts/proto/chaos.expected`. Until 2026-11-30 it also ran the prototype; ADR 0016 retired it as an oracle.
+two runs (the Rust launcher, in message styles a and b), which must both pass with equal counts. Until 2026-11-30 it also
+ran the prototype; ADR 0016 retired it as an oracle.
+Every check also has a stable ID (the section and the check's name as words, such as `T5/exactly-one-store-dir`), and each run's IDs
+must equal `scripts/proto/chaos-manifest.txt`: a missing ID, an unexpected one, a repeated one, or an expected failure that
+passes (XPASS) fails the gate. Change a drill and the manifest in the same commit. `scripts/proto/chaos-manifest-selftest.sh`
+proves the checker fails on each of those. The `unicode_paths` canary (an upstream Idris 2 bug) is an expected failure in
+`tests/canaries/expected-fail.txt`; if a newer Idris 2 fixes it, `tests/canaries/run.sh` reports `[XPASS]` and the gate fails
+until a person removes the line.
 The job runs on every pull request. `.github/rulesets/Chaos-Gate.json` makes it a required check once the owner
 applies that ruleset; until then a red run does not block a merge.
 
-== What is drilled (128 checks, all passing on both launchers on 2026-11-27, by hand and in CI)
+== What is drilled (130 checks, all passing on the Rust launcher in both styles, by hand on 2026-11-30)
 
 404 on the primary mirror, flipped byte, truncation and resume (asserting a 206), four concurrent installs, a disk-full analogue,
 tampered manifest, wrong key, rollback, expiry with and without override, offline cache miss, air-gap bundle, lock contention,
