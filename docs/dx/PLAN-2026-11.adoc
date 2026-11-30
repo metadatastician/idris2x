@@ -8,7 +8,8 @@ friendly as Logo", following current best practice. The hub set the bar as three
 friendliness, Elm's compiler messages, and rustc's `--explain`. This plan comes after consumer qualification. Review
 point P1 (the `E-NETWORK` label) stays in the P1–P9 track.
 
-The baseline below was measured on `main` at `c4df559` on 2026-11-30. Efforts are estimates.
+The baseline below was measured on `main` at `c4df559` on 2026-11-30 and updated after #23 and #31 merged. Efforts are
+estimates.
 
 toc::[]
 
@@ -16,12 +17,12 @@ toc::[]
 
 * *Error text already has a contract.* `scripts/proto/dx-golden.sh --check` renders every `[[case]]` of
   `src/errors/errors.toml` in both styles and three forms, through both launchers, against
-  `docs/dx/ERROR-CATALOGUE-RENDERED.adoc` (63 cases × 5 renderings on `main`; 64 with #23).
+  `docs/dx/ERROR-CATALOGUE-RENDERED.adoc` (64 cases × 5 renderings on `main` since #23).
 * *`idris2x explain` exists and works offline.* `idris2x explain E-STORE-IO` prints the meaning, the usual fix and
   every case with its why, now, fix and note, then the runbook's path. It is compiled in, so it needs no network.
   Gaps: an id typed in lower case or with a typo (`e-store-io`, `E-STOR-IO`) gets "no such error id" with no
   suggestion. The runbook's hand-written triage notes are not shown, only its path.
-* *27 of the 63 cases have no fix command* (`fix_cmd = ""`). Some cannot have one (a failed rename), and those need a
+* *28 of the 64 cases have no fix command* (`fix_cmd = ""`). Some cannot have one (a failed rename), and those need a
   concrete next action in words instead. No check enforces either.
 * The code honours `NO_COLOR`, `TERM=dumb` and `COLUMNS` (`src/msg.rs`). No Rust test or chaos drill sets them.
 * Non-error output (progress, success lines, the `pin` and `gc` summaries, `doctor`, `selftest`) has no golden contract.
@@ -34,7 +35,7 @@ toc::[]
 | # | Item | Done means | Effort (est.)
 
 | 1
-| *A next action for every error.* Audit the 27 cases without a fix command. Give each a command where one exists, and
+| *A next action for every error.* Audit the 28 cases without a fix command. Give each a command where one exists, and
   otherwise a `fix_note` that names the next action in words.
 | A check in `gen-runbooks.sh --check` fails when a case has neither a `fix_cmd` nor a `fix_note` that starts with an
   action. dx-golden is regenerated and the 64 cases are reviewed.
@@ -63,8 +64,9 @@ toc::[]
 
 | 5
 | *A SCHEMEHEAPDIRS note* in the user docs (Daily Use, Troubleshooting). A compiled program started outside idris2x
-  inherits the shell's `SCHEMEHEAPDIRS`, and another Chez's boot files fail it. Run it through `idris2x exec` or `run`,
-  or clear the variable.
+  inherits the shell's `SCHEMEHEAPDIRS`, and another Chez's boot files fail it: unset the variable, or start the
+  program with the capsule's Chez through `idris2x exec`. *Daily Use is done* (#31, checked on a real capsule);
+  Troubleshooting is not yet.
 | Wiki pages updated, published by `wiki-sync.yml`.
 | 1 hour
 
