@@ -42,3 +42,21 @@ idris2x -p idris2@0.8.0 -- idris2 --check src/Proof.idr
 eval "$(idris2x env)"            # exports IDRIS2_PREFIX, CHEZ, PATH, ... for this shell only
 idris2x env --json                # the same, for tools
 ----
+
+== Check an installation
+
+`idris2x verify` checks the installed checksum list and runs startup probes.
+
+== A compiled program started outside idris2x
+
+A program that `idris2 -o` built, started from a plain shell, inherits that shell's `SCHEMEHEAPDIRS`. If it points at another
+Chez Scheme's boot files, the program fails to start with `cannot find compatible scheme.boot`. Either unset the variable
+first (`unset SCHEMEHEAPDIRS`), or start the compiled program with the capsule's Chez, which sets it for you. For a program built with
+`idris2 -o square`, the command is:
+
+[source,bash]
+----
+idris2x exec --locked -- chez --program build/exec/square_app/square.so
+----
+
+For another program name, use `build/exec/NAME_app/NAME.so`.

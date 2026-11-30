@@ -10,8 +10,12 @@ name: Creusot proof
 # STATUS: its first run on GitHub passed (run 45988074983 at 70e38ac, 2026-11-27, about 17 minutes). That is one run,
 # not a promise about the next one.
 #
-# It is NOT a required check: it is not in .machine_readable/required-contexts-allow.txt and no ruleset names it.
-# The paths filter is therefore fine: a pull request that touches none of the paths simply has no run.
+# It runs on EVERY pull request, so that it can be a required check (.github/rulesets/Required-Checks.json, which the owner
+# applies; mapped in .machine_readable/required-contexts-allow.txt). A paths filter on pull_request would leave a PR that
+# touches none of the paths waiting for a check that never reports (scripts/check-required-contexts.sh refuses that). It was
+# chosen over an always-run summary job that skips the proof when no proved path changed, because a green check that did
+# not run the proof is the silent pass this gate exists to prevent. The cost is the 17 minutes below on every PR;
+# concurrency cancels a superseded run. The push filter on main stays: that run is not a required check.
 #
 # Pins (nothing is patched, nothing is built from a moving ref):
 #   * Creusot: commit 8763e2a9d5c6ba410f6ad68419123246ed6657de, fetched by commit and checked after the fetch. The same
@@ -38,7 +42,6 @@ on:
     branches: [main]
     paths: ['src/civil.rs', 'verification/proofs/creusot/**', 'scripts/check-creusot.sh', '.github/workflows/creusot.yml']
   pull_request:
-    paths: ['src/civil.rs', 'verification/proofs/creusot/**', 'scripts/check-creusot.sh', '.github/workflows/creusot.yml']
   workflow_dispatch:
 
 permissions:
