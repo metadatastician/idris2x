@@ -124,6 +124,9 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
   with the template's `deny.toml`. The workflow has not run on GitHub yet and is not a required check. Run locally,
   `cargo deny` passes all four checks. `webpki-root-certs` 1.0.12 is `CDLA-Permissive-2.0`; the owner allowed
   that licence for that one crate (2026-11-27), and `deny.toml` carries it as a crate-scoped exception.
+* The bash prototype is retired as an oracle (ADR 0016, owner ruling 2026-11-30). `chaos-gate.sh` runs the chaos suite
+  against the Rust launcher in both styles and checks the pass count against `scripts/proto/chaos.expected` (128);
+  `tests/chaos_gate_test.sh` checks the gate's refusals with a stub suite. Review points P5 and P8 are closed.
 
 ==== Not yet
 

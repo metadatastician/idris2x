@@ -2,6 +2,13 @@
 // SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
 = Phase 0 prototype (throwaway, but tested)
 
+[NOTE]
+====
+`idris2x.sh` is *retired* as an oracle (ADR 0016, 2026-11-30). The chaos gate (`chaos-gate.sh`) runs `chaos.sh`
+against the Rust launcher only, in both message styles, and checks the pass count against `chaos.expected`.
+`make-capsule.sh`, `chaos.sh`, `dx-golden.sh`, `render.jq` and `clean.jq` are still in use.
+====
+
 Three bash scripts that proved the design before any Go was written. They are *not* the product; the Go launcher
 replaces `idris2x.sh`, and the factory CI replaces `make-capsule.sh`. `chaos.sh` lives on as the specification of
 the failure-mode test suite the Go launcher must pass.
