@@ -1,14 +1,16 @@
 # SPDX-License-Identifier: MPL-2.0 AND CC-BY-SA-4.0
 # SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
 # chaos-manifest.txt — every check scripts/proto/chaos.sh must run, by stable ID (section/check-name-as-words).
-# scripts/proto/chaos-gate.sh compares each of its four runs with this list (scripts/proto/chaos-manifest-check.sh):
+# scripts/proto/chaos-gate.sh compares each of its two runs (Rust launcher, styles a and b) with this list
+# (scripts/proto/chaos-manifest-check.sh):
 #   an ID listed here that the run did not record  -> MISSING    (a drill was deleted, renamed or skipped): gate fails
 #   an ID the run recorded that is not listed here -> UNEXPECTED (a drill was added unannounced): gate fails
 #   an ID marked XFAIL that passes                 -> XPASS      (the bug it documents is gone): gate fails
 # Add, rename or remove a drill in chaos.sh and change this file in the same commit; that is the announcement.
 # Format: "ID" (must pass) or "ID XFAIL" (must fail). No check is XFAIL today: the one known upstream failure, the
 # unicode_paths canary, is guarded one level down, by tests/canaries/expected-fail.txt and tests/canaries/run.sh, whose
-# [XPASS] verdict makes the T14 canaries check below fail. Generated from a clean run (130 checks); 4 arms must all match.
+# [XPASS] verdict makes the T14 canaries check below fail. Generated from a clean run (130 checks); both runs must
+# match.
 T0/dx-golden-every-rendered-message-matches-docs-dx-error-catalogue-rendered-adoc
 T0/no-lock-file-e-pin-not-found
 T0/exact-text-no-lock
@@ -100,7 +102,7 @@ T13b/modified-store-entry-e-hash-mismatch
 T13b/exact-text-store-modified
 T13b/the-printed-fix-command-repairs-it
 T13b/verify-passes-after-the-fix
-T13b/a-fix-command-built-from-a-hostile-path-runs-as-one-rm-nothing-more
+T13b/a-fix-command-built-from-a-hostile-path-moves-only-the-intended-directory
 T13b/the-path-s-embedded-command-did-not-run-and-the-directory-is-gone
 T13b/a-path-with-a-space-is-quoted-in-the-fix-command
 T14/exec-idris2-version
