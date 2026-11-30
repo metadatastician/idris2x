@@ -54,7 +54,10 @@ jobs:
           set -euo pipefail
           v=$(awk -F'"' '/^rca_version/ { print $2 }' src/definitions/budget.toml)
           [ -n "$v" ] || { echo "::error::src/definitions/budget.toml names no rca_version"; exit 1; }
-          cargo install --locked --version "$v" rust-code-analysis-cli
+          # Its own CARGO_HOME and root: the tool's locked dependencies (old versions of common crates) must not join the
+          # registry cache that scripts/check-msg-negatives.sh resolves from offline. Sharing it turned that check red.
+          CARGO_HOME="$RUNNER_TEMP/rca-cargo" cargo install --locked --version "$v" --root "$RUNNER_TEMP/rca" rust-code-analysis-cli
+          echo "$RUNNER_TEMP/rca/bin" >> "$GITHUB_PATH"
       - name: Check generated sources are current
         working-directory: src
         run: |
