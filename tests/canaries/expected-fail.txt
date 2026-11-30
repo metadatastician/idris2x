@@ -1,0 +1,6 @@
+# Canaries that are known to fail on a given Idris 2 version, because of an upstream bug we do not patch (zero-fork policy).
+# Format: CANARY IDRIS2_VERSION   (a "#" starts a comment). Read by tests/canaries/run.sh.
+# A listed canary that fails is reported [XFAIL] and does not fail the run. A listed canary that PASSES is reported
+# [XPASS] and FAILS the run: the bug is gone, and a person must delete the line here and update docs/status/UPSTREAM-NOTES.adoc.
+# unicode_paths: the Chez backend mis-quotes non-ASCII paths (docs/status/UPSTREAM-NOTES.adoc).
+unicode_paths 0.8.0

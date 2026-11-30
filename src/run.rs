@@ -11,9 +11,11 @@ use std::os::{fd::AsRawFd, unix::process::CommandExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-/// The installed capsule this project's lock pins.
+/// The installed capsule this project's lock pins, as an absolute path: the compiler's search paths must not depend
+/// on the directory it is started in (a relative IDRIS2X_CACHE gives a relative store path).
 pub fn root() -> R<PathBuf> {
-    store::install(&crate::lock::resolve()?, None)
+    let root = store::install(&crate::lock::resolve()?, None)?;
+    std::path::absolute(&root).map_err(|e| capsule::path_error(&root, e))
 }
 fn idris2(root: &Path) -> R<PathBuf> {
     if meta(root, "idris2").is_empty() {
@@ -73,6 +75,14 @@ pub fn exec(name: &str, args: &[String], inherit: bool) -> R<()> {
     }
     let mut c = Command::new(&argv[0]);
     capsule::reset(&mut c, &root, inherit);
+    // The compiler writes installed packages under its prefix: point it at a per-capsule directory outside the store,
+    // so `idris2 --install` cannot change a verified capsule (ADR 0014). DESTDIR would redirect those writes again.
+    if name == "idris2" {
+        c.envs(capsule::package_vars(&root, inherit)?);
+        if !inherit {
+            c.env_remove("DESTDIR");
+        }
+    }
     let detail = host(c.args(&argv[1..]).args(args).exec().to_string()).into();
     let program = host(argv[0].display().to_string()).into();
     Err(Fail::ProbeCodegenCannotStart { program, detail })
@@ -81,7 +91,13 @@ pub fn exec(name: &str, args: &[String], inherit: bool) -> R<()> {
 /// `env`: the variables the toolchain runs with, as shell lines for `eval`, or one JSON object. The text form also
 /// unsets each code variable in the shell, so the shell gets the same reset as `exec`.
 pub fn env(json: bool) -> R<()> {
-    let vars = capsule::vars(&root()?, false);
+    let root = root()?;
+    // With a package prefix, IDRIS2_PREFIX comes from package_vars, not from the capsule's own entry.
+    let packages = capsule::package_vars(&root, false)?;
+    let has_packages = !packages.is_empty();
+    let mut vars = capsule::vars(&root, false);
+    vars.retain(|(key, _)| !has_packages || *key != "IDRIS2_PREFIX");
+    vars.extend(packages);
     if json {
         let m: serde_json::Map<_, _> =
             vars.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
@@ -89,8 +105,10 @@ pub fn env(json: bool) -> R<()> {
     }
     let shell = |k: &str| k.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
     let names = std::env::vars_os().map(|(k, _)| k.to_string_lossy().into_owned());
+    // DESTDIR is unset too when the compiler gets a package prefix, as exec does.
+    let reset = |k: &str| capsule::code(k) || has_packages && k == "DESTDIR";
     let mut gone: Vec<String> =
-        names.filter(|k| capsule::code(k) && shell(k) && !vars.iter().any(|v| v.0 == k)).collect();
+        names.filter(|k| reset(k) && shell(k) && !vars.iter().any(|v| v.0 == k)).collect();
     gone.sort();
     let unset = gone.iter().map(|k| format!("unset {k}\n"));
     let set = vars.iter().map(|(k, v)| format!("export {k}={}\n", shq(v)));

@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: MPL-2.0
 # SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell
 # run.sh — run the 12 atomic canaries against a capsule root (relocated tree with bin/scheme + bin/idris2_app/idris2.so).
-# usage: tests/canaries/run.sh CAPSULE_ROOT [--quick]      exit 0 only if every selected canary passes
+# A canary listed in expected-fail.txt for this Idris 2 version is reported [XFAIL] and does not fail the run; if it PASSES
+# it is reported [XPASS] and fails the run, so a fixed upstream bug cannot go unnoticed.
+# usage: tests/canaries/run.sh CAPSULE_ROOT [--quick]      exit 0 only if every selected canary passes or is a listed known failure
 set -uo pipefail
 ROOT=$(cd "$1" && pwd); QUICK=${2:-}; HERE=$(cd "$(dirname "$0")" && pwd)
 CV=$(jq -r .chez "$ROOT/capsule.json" 2>/dev/null || echo 10.4.1); IV=$(jq -r .idris2 "$ROOT/capsule.json" 2>/dev/null || echo 0.8.0)
@@ -11,7 +13,15 @@ export LD_LIBRARY_PATH="$ROOT/bin/idris2_app${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH
 idris2() { "$ROOT/bin/scheme" --program "$ROOT/bin/idris2_app/idris2.so" "$@"; }
 scheme() { "$ROOT/bin/scheme" "$@"; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; pass=0; fail=0
-check() { local name=$1 expect=$2 got=$3; if [ "$got" = "$expect" ]; then pass=$((pass+1)); printf '[PASS] %-22s %s\n' "$name" "$got"; else fail=$((fail+1)); printf '[FAIL] %-22s got: %s\n' "$name" "$(echo "$got" | head -3 | tr '\n' '|')"; fi; }
+xfail=0; xpass=0
+# xf NAME: is NAME a known failure on this Idris 2 version? (tests/canaries/expected-fail.txt: "NAME VERSION" lines)
+xf() { awk -v n="$1" -v v="$IV" '{ sub(/#.*/, "") } $1 == n && $2 == v { f = 1 } END { exit !f }' "$HERE/expected-fail.txt" 2>/dev/null; }
+check() { local name=$1 expect=$2 got=$3
+  if [ "$got" = "$expect" ]; then
+    if xf "$name"; then fail=$((fail+1)); xpass=$((xpass+1)); printf '[XPASS] %-22s listed as a known failure on Idris 2 %s, and it passed: the upstream bug is gone; remove it from tests/canaries/expected-fail.txt\n' "$name" "$IV"
+    else pass=$((pass+1)); printf '[PASS] %-22s %s\n' "$name" "$got"; fi
+  elif xf "$name"; then xfail=$((xfail+1)); printf '[XFAIL] %-22s known upstream bug on Idris 2 %s; got: %s\n' "$name" "$IV" "$(echo "$got" | head -1)"
+  else fail=$((fail+1)); printf '[FAIL] %-22s got: %s\n' "$name" "$(echo "$got" | head -3 | tr '\n' '|')"; fi; }
 ms() { local t0=$1; echo "$(( ($(date +%s%N)-t0)/1000000 ))ms"; }
 # 1 pure_eval
 check pure_eval "42" "$(scheme --script "$HERE/src/pure_eval.ss" 2>&1)"
@@ -42,4 +52,4 @@ t0=$(date +%s%N); out=$(cd "$T" && idris2 -o large Large.idr 2>&1 >/dev/null && 
 # 11 chez_threads
 check chez_threads "chez_threads ok" "$(scheme --script "$HERE/src/chez_threads.ss" 2>&1)"
 fi
-echo "== canaries: $pass passed, $fail failed"; [ "$fail" = 0 ]
+echo "== canaries: $pass passed, $fail failed, $xfail expected failures, $xpass unexpected passes"; [ "$fail" = 0 ]

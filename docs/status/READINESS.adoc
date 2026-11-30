@@ -3,9 +3,9 @@
 = idris2x Component Readiness Assessment
 
 *Standard:* link:https://github.com/metadatastician/standards/tree/main/component-readiness-grades[Component Readiness Grades (CRG) v2.0 STRICT] +
-*Assessed:* 2026-11-16 +
+*Assessed:* 2026-11-30 (facts refreshed; the grade is not re-assessed and stays X) +
 *Assessor:* Jonathan D.A. Jewell +
-*Previous assessment:* _<date or "none">_
+*Previous assessment:* none
 
 *Current Grade:* X
 
@@ -59,20 +59,20 @@ Below B, any publication must be explicitly abstract or provisional.
 
 '''
 
-== 2. Headline Evidence (as of 2026-11-16)
+== 2. Headline Evidence (as of 2026-11-30)
 
 [cols="2,3,3", options="header"]
 |===
 | Metric | Value | Source
 
-| Test count | _<N>_ | `docs/status/ROADMAP.adoc` or CI
-| Formal-verification posture | _<N `believe_me` / `sorry` / `Admitted` — irreducible only>_ | grep of proof dirs
-| Dangerous patterns (`assert_total`, `unsafeCoerce`, `Obj.magic`) | _<N>_ | grep 2026-11-16
-| Per-unit README coverage | _<M/N (percentage)>_ | filesystem scan of unit dirs
-| CI status | _<workflow name + last green run>_ | `.github/workflows/`
-| RSR mandatory workflows | _<N/17>_ | `.github/workflows/`
-| Third-party badges (if any) | _<e.g. Glama AAA; Scorecard N/10>_ | external
-| LIVE deployment (if any) | _<URL + last health check>_ | production
+| Test count | 48 launcher tests and 10 doctests (`cargo test --locked`); 128 chaos checks run against both launchers in both message styles; 12 canaries, 11 passing and `unicode_paths` an expected failure | `docs/status/TEST-NEEDS.adoc`, run locally 2026-11-30
+| Formal-verification posture | 0 `believe_me`, `sorry` or `Admitted` in `verification/`, `src/`, `tests/canaries/` (one comment in `verification/proofs/coq/TypeSafety.v` names `Admitted`). Creusot, Pearlite and Verus: not yet run on the launcher | grep 2026-11-30; `docs/status/PROOF-STATUS.adoc`
+| Dangerous patterns (`assert_total`, `unsafeCoerce`, `Obj.magic`) | 0 in `verification/`, `src/`, `tests/canaries/` | grep 2026-11-30
+| Per-unit README coverage | not measured | none
+| CI status | On the head of pull request 17 (68a2ccd, 2026-11-30) every completed check run succeeded or was skipped; they include chaos, the four `capsule (…)` factory jobs, vendor, estate-rules, mint-gates and the secret scans | `.github/workflows/`; check runs of that commit
+| RSR mandatory workflows | not counted against the list of 17; 41 workflow files exist | `.github/workflows/`
+| Third-party badges | none | external
+| LIVE deployment | none: the launcher, the factory output and published capsules are not released | production
 |===
 
 '''
@@ -87,9 +87,9 @@ unless noted.
 |===
 | Component | Grade | Posture | Evidence Summary | Promotion blocker | Last Assessed
 
-| _<component 1>_ | X/F/E/D/C/B/A | _<shorthand>_ | _<what was checked + counts>_ | _<specific, actionable gap to next grade>_ | 2026-11-16
-| _<component 2>_ | … | … | … | … | 2026-11-16
-| _<component 3>_ | … | … | … | … | 2026-11-16
+| Launcher (`src/`, Rust) | X | — | 1,999 lines of our own code (`scripts/check-launcher-loc.sh`, cap 2,000; generated `src/errors_gen.rs` is not counted); 48 tests and 10 doctests pass; the same 128 chaos checks pass against it in both styles | No CRG assessment has been made. D needs a documented scope and per-capability test counts cited from CI | 2026-11-30
+| Capsule factory (`scripts/proto/make-capsule.sh`, factory CI) | X | — | Builds capsules for 4 targets in CI on pull request 17; nothing is published | No CRG assessment has been made; no capsule is published | 2026-11-30
+| Channel contract and error taxonomy (`src/contracts/`, `src/errors/errors.toml`) | X | — | Schema and a 21-ID taxonomy exist; runbooks and issue forms are generated from the taxonomy | No CRG assessment has been made | 2026-11-30
 |===
 
 *Rules of thumb for populating this table:*
@@ -109,8 +109,8 @@ unless noted.
 CRG v2.0 requires two new pieces of evidence on top of D:
 
 . *Active dogfooding in home context with no known home-context failures.*
-** Start date: _<date of first dogfood-log entry>_.
-** Home context: _<what "home" means for this project>_.
+** Start date: none; there is no dogfood-log entry yet.
+** Home context: the estate repositories that need an exact Idris 2 and Chez Scheme (proof and ABI work), per the repo deed's `(ecosystem)` clause.
 ** "No known failures" is a moving claim — must hold continuously across
    the evidence window (recommended: 4 weeks, daily use).
 ** Populate `== Dogfooding status` in `docs/status/ROADMAP.adoc` with one entry
@@ -166,9 +166,9 @@ Real-world external feedback confirming value. Populate
 
 == 7. Summary (2026-11-16)
 
-* Project grade: _<grade>_. Why: _<1-2 line justification>_.
-* Delta since last assessment: _<what changed; none if first assessment>_.
-* Next milestone: _<specific promotion target + timeline>_.
+* Project grade: X. Why: no CRG assessment has been made, and the launcher, the factory output and published capsules are not released.
+* Delta since last assessment: none; this is the first assessment, and it refreshed the facts only.
+* Next milestone: none set here; milestones are in `docs/status/ROADMAP.adoc`.
 * Machine-readable grade line present (§ header) for `just crg-grade` / `just crg-badge`.
 
 '''

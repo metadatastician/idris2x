@@ -3,9 +3,12 @@
 # MPL-2.0 (code) and CC-BY-SA-4.0 (prose).
 name: Chaos suite
 
-# The launcher's gate: scripts/proto/chaos.sh against BOTH launchers (the bash prototype and the Rust launcher), in BOTH
-# message styles (a and b), through scripts/proto/chaos-gate.sh. It fails unless all four runs exit 0 with no failed
-# check and with equal pass counts, and it refuses to run without the Idris 2 prefix (no silent shrink).
+# The launcher's gate: scripts/proto/chaos.sh against the Rust launcher in BOTH message styles (a and b), through
+# scripts/proto/chaos-gate.sh. It fails unless both runs exit 0 with no failed check and with equal pass counts, and it
+# refuses to run without the Idris 2 prefix (no silent shrink). It also compares the check IDs each run recorded with
+# scripts/proto/chaos-manifest.txt (which replaces the count in chaos.expected): a missing, unexpected or repeated ID fails,
+# and so does an expected failure that passes (XPASS), including the unicode_paths canary (tests/canaries/expected-fail.txt).
+# The bash prototype was retired as an oracle on 2026-11-30 (ADR 0016) and no longer runs here.
 #
 # The job runs on every pull request so that it can be a required check: .github/rulesets/Chaos-Gate.json requires it
 # once the owner applies that ruleset, and .machine_readable/required-contexts-allow.txt maps it. A paths filter would
@@ -91,7 +94,16 @@ jobs:
         run: |
           set -euo pipefail
           cargo build --locked --release --bin idris2x --example fixture_server
-      - name: Run the chaos suite, both launchers, both styles
+      - name: Sudoku oracle refusals (awk oracle must fail wrong solvers; no capsule, seconds)
+        working-directory: src
+        run: bash tests/sudoku_oracle_test.sh
+      - name: Self-test the manifest checker (it must fail on a deleted drill, an unannounced one, an XPASS)
+        working-directory: src
+        run: scripts/proto/chaos-manifest-selftest.sh
+      - name: Check the gate's own refusals (stub suite, seconds)
+        working-directory: src
+        run: bash tests/chaos_gate_test.sh
+      - name: Run the chaos suite, Rust launcher, both styles
         working-directory: src
         env:
           CHAOS_GATE_WORK: ${{ runner.temp }}/chaos-work

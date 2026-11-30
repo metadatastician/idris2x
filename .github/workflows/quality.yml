@@ -72,6 +72,7 @@ jobs:
   # exercised path is the passing one is the fake-gate class this estate hunts,
   # and it cannot be caught by reading the gate.
   mint-gates:
+    name: "mint-gates"
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
