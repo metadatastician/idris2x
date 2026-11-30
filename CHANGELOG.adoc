@@ -126,6 +126,11 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
   with the template's `deny.toml`. The workflow has not run on GitHub yet and is not a required check. Run locally,
   `cargo deny` passes all four checks. `webpki-root-certs` 1.0.12 is `CDLA-Permissive-2.0`; the owner allowed
   that licence for that one crate (2026-11-27), and `deny.toml` carries it as a crate-scoped exception.
+* The compiler installs packages under a per-capsule prefix outside the store (ADR 0014, not released). `exec -- idris2`
+  and `env` set `IDRIS2_PREFIX` to `<cache>/packages/sha256-<digest>` and point the stock package, support and library
+  paths at the capsule, so `idris2 --install` can no longer make `verify` fail with `E-HASH-MISMATCH/store-modified`.
+  New case `E-STORE-IO/package-path`. The `store-modified` fix now moves the damaged directory to a backup instead of
+  removing it. Taken from PR #20 (Codex), split by owner ruling.
 * The launcher is held to a complexity budget instead of a 2,000-line cap (ADR 0015, owner ruling 2026-11-30): at
   most 1,000 logical lines and 400 cognitive complexity over the hand-written Rust of every shipped binary, measured by
   `scripts/check-launcher-budget.sh` with `rust-code-analysis-cli` 0.0.25. Generated code, tests and data-only table
