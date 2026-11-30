@@ -47,7 +47,8 @@ CANNED="3 0 0" IDS="$ALL" CANNED_b="2 0 0" expect 1 "the two styles disagreeing 
 CANNED="4 0 0" IDS="$ALL" expect 1 "a RESULT count that does not match the recorded IDs fails" "$M3" "recorded 3 check IDs but the RESULT line counts 4"
 CANNED="3 0 3" IDS="$ALL" expect 1 "a non-zero exit with no failed check fails" "$M3" "failures or non-zero exit"
 CANNED="3 0 0" IDS="$ALL" expect 1 "a missing manifest fails" - "missing or empty manifest"
-[ -s "$R/scripts/proto/chaos-manifest.txt" ] && { printf 'ok   %s\n' "this repository has a chaos-manifest.txt"; pass=$((pass + 1)); }
+if [ -s "$R/scripts/proto/chaos-manifest.txt" ]; then printf 'ok   %s\n' "this repository has a chaos-manifest.txt"; pass=$((pass + 1))
+else printf 'FAIL %s\n' "this repository has a non-empty chaos-manifest.txt"; fail=$((fail + 1)); fi
 
 printf '%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

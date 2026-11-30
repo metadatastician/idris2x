@@ -11,14 +11,16 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::time::{Duration, SystemTime};
 
-/// Chez, Idris 2 (after `--program <so>`) and the compiler, in one script. Each run prints what it was given and the
-/// two variables the environment contract decides.
+/// Chez, Idris 2 (after `--program <so>`) and the compiler, in one script. Each run prints its arguments or the
+/// relevant environment variables.
 const CHEZ: &str = r#"#!/bin/sh
 case "$1" in
   -q) [ -z "$IDRIS2_PACKAGE_PATH" ] || exit 1; cat >/dev/null; printf 42 ;;
   --program) shift 2
     case "$1" in
       --version) echo 'Idris 2, version 0.8.0' ;;
+      --prefix) printf '%s\n' "$IDRIS2_PREFIX" ;;
+      --paths) printf '%s\n' "$IDRIS2_DATA" "$IDRIS2_LIBS" "${DESTDIR-unset}" ;;
       loader) echo "loader ${LD_PRELOAD-unset} ${LD_AUDIT-unset}" ;;
       --cg|-o) [ "$1" = --cg ] && shift 2
         mkdir -p build/exec && printf '#!/bin/sh\necho chez_codegen ok\n' > "build/exec/$2" && chmod +x "build/exec/$2" ;;
@@ -61,23 +63,33 @@ fn exec_and_run_reset_the_environment_and_pass_every_word() {
     let t = Tmp::new("exec");
     let root = installed(&t, &capsule(CHEZ, &[]), &[]);
     let r = root.display();
+    let packages = t.p("cache/packages").join(root.file_name().unwrap());
+    let prefix = packages.display();
+    let stock = root.join("idris2-0.8.0");
+    let stock = stock.display();
     let leak = [("IDRIS2_PACKAGE_PATH", "/elsewhere")];
     let out = ok(&run(
         &t,
         &["exec", "--locked", "--", "idris2", "--check", "Main.idr"],
         &leak,
     ));
-    assert_eq!(out, format!("idris2 --check Main.idr prefix={r} pkg=\n"));
+    assert_eq!(
+        out,
+        format!("idris2 --check Main.idr prefix={prefix} pkg={stock}\n")
+    );
     let out = ok(&run(
         &t,
         &["exec", "--inherit-env", "--", "idris2", "x"],
         &leak,
     ));
-    assert_eq!(out, format!("idris2 x prefix={r} pkg=/elsewhere\n"));
+    assert_eq!(
+        out,
+        format!("idris2 x prefix={prefix} pkg=/elsewhere:{stock}\n")
+    );
     let out = ok(&run(&t, &["exec", "idris2", "--", "-x"], &leak));
     assert_eq!(
         out,
-        format!("idris2 -- -x prefix={r} pkg=\n"),
+        format!("idris2 -- -x prefix={prefix} pkg={stock}\n"),
         "after the program, every word is its own"
     );
     let out = ok(&run(&t, &["run", "--script", "a.ss"], &leak));
@@ -134,6 +146,89 @@ fn exec_and_run_reset_the_environment_and_pass_every_word() {
         "E-PROBE-CODEGEN",
         "cannot-start",
         17,
+    );
+}
+
+#[test]
+fn compiler_prefix_is_digest_scoped_and_keeps_stock_support() {
+    let t = Tmp::new("compiler-prefix");
+    let root = installed(&t, &capsule(CHEZ, &[]), &[]);
+    let prefix = t.p("cache/packages").join(root.file_name().unwrap());
+    let stock = root.join("idris2-0.8.0");
+    let stock = stock.display();
+    let settings = [
+        ("IDRIS2_PREFIX", "/host-prefix"),
+        ("IDRIS2_DATA", "/host-data"),
+        ("IDRIS2_LIBS", "/host-libs"),
+        ("DESTDIR", "/staging"),
+    ];
+    let get_prefix = |flags: &[&str]| {
+        ok(&run(
+            &t,
+            &[&["exec"][..], flags, &["--", "idris2", "--prefix"]].concat(),
+            &settings,
+        ))
+    };
+    assert_eq!(get_prefix(&[]).trim(), prefix.to_str().unwrap());
+    assert_eq!(
+        get_prefix(&["--inherit-env"]).trim(),
+        prefix.to_str().unwrap()
+    );
+    assert!(
+        !prefix.exists(),
+        "printing the prefix creates no package directories"
+    );
+    let normal = ok(&run(&t, &["exec", "--", "idris2", "--paths"], &settings));
+    assert_eq!(normal, format!("{stock}/support\n{stock}/lib\nunset\n"));
+    let inherited = ok(&run(
+        &t,
+        &["exec", "--inherit-env", "--", "idris2", "--paths"],
+        &settings,
+    ));
+    assert_eq!(
+        inherited,
+        format!("/host-data:{stock}/support\n/host-libs:{stock}/lib\n/staging\n")
+    );
+
+    let other = installed(&t, &capsule(CHEZ, &[("extra", b"different capsule")]), &[]);
+    let other_prefix = t.p("cache/packages").join(other.file_name().unwrap());
+    assert_ne!(prefix, other_prefix);
+    assert_eq!(get_prefix(&[]).trim(), other_prefix.to_str().unwrap());
+
+    fs::create_dir_all(other_prefix.parent().unwrap()).unwrap();
+    std::os::unix::fs::symlink(&other, &other_prefix).unwrap();
+    failed(
+        &t,
+        &run(&t, &["exec", "--", "idris2", "--prefix"], &settings),
+        "E-STORE-IO",
+        "package-path",
+        24,
+    );
+}
+
+#[test]
+fn relative_cache_gives_the_compiler_absolute_package_paths_with_inheritance() {
+    let t = Tmp::new("relative-compiler-prefix");
+    let settings = [
+        ("IDRIS2X_CACHE", "relative cache"),
+        ("IDRIS2_PREFIX", "/host-prefix"),
+    ];
+    let root = installed(&t, &capsule(CHEZ, &[]), &settings);
+    let cache = t.p("relative cache");
+    let prefix = cache.join("packages").join(root.file_name().unwrap());
+    let stock = t.0.join(root).join("idris2-0.8.0");
+    let got = ok(&run(
+        &t,
+        &["exec", "--inherit-env", "--", "idris2", "test"],
+        &settings,
+    ));
+    assert_eq!(
+        got,
+        format!(
+            "idris2 test prefix={} pkg={}\n",
+            prefix.display(),
+            stock.display()
+        )
     );
 }
 
@@ -223,29 +318,37 @@ fn env_lines_reset_a_shell_and_survive_quotes_and_spaces() {
     let cache = t.p("it's a cache");
     let at = [("IDRIS2X_CACHE", cache.to_str().unwrap())];
     let root = installed(&t, &capsule(CHEZ, &[]), &at);
-    let with = [at[0], ("IDRIS2_PACKAGE_PATH", "/elsewhere")];
+    let prefix = cache.join("packages").join(root.file_name().unwrap());
+    let stock = root.join("idris2-0.8.0");
+    let with = [
+        at[0],
+        ("IDRIS2_PACKAGE_PATH", "/elsewhere"),
+        ("DESTDIR", "/staging"),
+    ];
     let lines = ok(&run(&t, &["env"], &with));
     assert!(
-        lines.starts_with("unset IDRIS2_PACKAGE_PATH\nexport IDRIS2X_CAPSULE='"),
+        lines.starts_with("unset DESTDIR\nexport IDRIS2X_CAPSULE='"),
         "{lines}"
     );
     let sh = Command::new("/bin/sh")
         .args([
             "-c",
-            "eval \"$0\"; printf '%s|%s' \"$IDRIS2_PREFIX\" \"${IDRIS2_PACKAGE_PATH-unset}\"",
+            "eval \"$0\"; printf '%s|%s|%s' \"$IDRIS2_PREFIX\" \"$IDRIS2_PACKAGE_PATH\" \"${DESTDIR-unset}\"",
         ])
         .arg(&lines)
         .env("IDRIS2_PACKAGE_PATH", "/elsewhere")
+        .env("DESTDIR", "/staging")
         .output()
         .unwrap();
     assert_eq!(
         String::from_utf8(sh.stdout).unwrap(),
-        format!("{}|unset", root.display())
+        format!("{}|{}|unset", prefix.display(), stock.display())
     );
     let json: serde_json::Value =
         serde_json::from_str(&ok(&run(&t, &["env", "--json"], &with))).unwrap();
-    assert_eq!(json["IDRIS2_PREFIX"], root.display().to_string());
-    assert_eq!(json.as_object().unwrap().len(), 8);
+    assert_eq!(json["IDRIS2_PREFIX"], prefix.display().to_string());
+    assert_eq!(json["IDRIS2_PACKAGE_PATH"], stock.display().to_string());
+    assert_eq!(json.as_object().unwrap().len(), 11);
     failed(
         &t,
         &run(&t, &["env", "--jsn"], &at),

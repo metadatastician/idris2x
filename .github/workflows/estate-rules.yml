@@ -23,6 +23,7 @@ permissions:
   contents: read
 jobs:
   estate-rules:
+    name: "estate-rules"
     runs-on: ubuntu-24.04
     # Measured 2026-11-10 over the last 30 runs: passing jobs took 10m50s to
     # 14m54s, and 10 jobs were killed at the old 15-minute limit while still

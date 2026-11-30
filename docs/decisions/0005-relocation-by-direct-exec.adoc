@@ -11,6 +11,9 @@ Accepted (Phase 0 spike, measured: 11 of 12 canaries pass on a tree copied into 
 Amended 2026-11-26 (owner ruling, on review of PR #7): `LD_PRELOAD` and `LD_AUDIT` join the reset. Both make the
 dynamic loader load a library into the capsule's Chez, so an inherited value runs code the capsule did not ship.
 
+Amended by ADR 0014 (proposed 2026-11-30): for the compiler only, `IDRIS2_PREFIX` names a per-capsule package
+prefix outside the store, so that installing a package cannot change a verified capsule.
+
 == Context
 
 Idris 2's installed `bin/idris2` is a POSIX sh script that execs `bin/idris2_app/idris2.so`, whose first line is

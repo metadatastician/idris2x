@@ -100,32 +100,30 @@ require_file() {
 }
 
 # ── Tier 1: Idris2 honesty lint + proof-ladder report ────────────────────────
+PROOF_SCOPE=(src verification .machine_readable/coaptation)
+PROOF_PROVENANCE="Unproven"
 if require_file scripts/check-escape-hatches.sh; then
   run_lane "Idris2 proof escape-hatch & totality gate" \
-    bash scripts/check-escape-hatches.sh src verification .machine_readable/coaptation
-fi
-
-mapfile -t PROOF_FILES < <(find src verification .machine_readable/coaptation -name '*.idr' -type f | LC_ALL=C sort)
-
-# Only claim "Actually-Proven" when the Idris2 typechecker discharges every
-# module in the corpus; static escape-hatch totality verification without the
-# Idris2 kernel is recorded honestly as "Static-Checked" (never overclaiming).
-PROOF_PROVENANCE="Static-Checked"
-if command -v idris2 >/dev/null 2>&1; then
-  idris_ok=1
-  for pf in "${PROOF_FILES[@]}"; do
-    if ! idris2 --check "$pf" >/dev/null 2>&1; then
-      idris_ok=0
-      subject_failures=$((subject_failures + 1))
-      printf '    FAIL (1): idris2 --check %s\n' "$pf" >&2
-    fi
-  done
-  if [ "$idris_ok" -eq 1 ] && [ "${#PROOF_FILES[@]}" -gt 0 ]; then
-    PROOF_PROVENANCE="Actually-Proven"
+    bash scripts/check-escape-hatches.sh "${PROOF_SCOPE[@]}"
+  if [ "$passed_lanes" -gt 0 ]; then
+    PROOF_PROVENANCE="Static-Checked"
   fi
 fi
 
-{
+# The manifest gate uses each module's source root, catches compiler errors
+# and holes, and expects quarantined modules to fail. A green manifest is
+# evidence about those recorded outcomes, so the whole-corpus report keeps
+# the provenance warranted by the lint.
+if command -v idris2 >/dev/null 2>&1; then
+  require_file scripts/check-proofs.sh && \
+    run_lane "Idris2 proof manifest" bash scripts/check-proofs.sh idris2
+else
+  printf '==> [proven-suite] Idris2 proof manifest: skipped (idris2 not on PATH)\n'
+fi
+
+mapfile -t PROOF_FILES < <(find "${PROOF_SCOPE[@]}" -name '*.idr' -type f | LC_ALL=C sort)
+
+if {
   printf '{"entries":[{"name":"rsr-idris2-proof-corpus","proof_ladder":['
   first=1
   for pf in "${PROOF_FILES[@]}"; do
@@ -134,11 +132,13 @@ fi
     printf '{"proof_file":"%s"}' "$pf"
   done
   printf '],"provenance":"%s"}],"schema_version":1}\n' "$PROOF_PROVENANCE"
-} > "$REPORT_PATH"
-
-if require_file scripts/emit-aggregate-inputs.sh; then
-  run_lane "Proof-ladder aggregation (emit-aggregate-inputs)" \
-    bash scripts/emit-aggregate-inputs.sh "$REPORT_PATH"
+} > "$REPORT_PATH"; then
+  require_file scripts/emit-aggregate-inputs.sh && \
+    run_lane "Proof-ladder aggregation (emit-aggregate-inputs)" \
+      bash scripts/emit-aggregate-inputs.sh "$REPORT_PATH"
+else
+  printf '    INERT/SETUP (2): could not write proof report: %s\n' "$REPORT_PATH" >&2
+  setup_failures=$((setup_failures + 1))
 fi
 
 # ── Tier 2: Repository invariant & estate data-format gates ──────────────────

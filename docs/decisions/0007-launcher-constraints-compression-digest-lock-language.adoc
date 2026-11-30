@@ -6,8 +6,8 @@ Date: 2026-11-09
 
 == Status
 
-Proposed — recommendation A′ below (Rust). Superseded in part by the estate audit (ADR 0011): the canon bans Go for new work and the
-template's gates enforce it, so the plan's Go launcher is not available without an owner ruling. The owner decision still to take is Rust vs Zig.
+Accepted — recommendation A′ below (Rust), as built: the launcher is Rust (`src/`, Phase 1 of `docs/status/ROADMAP.adoc`). Superseded in part by the estate audit (ADR 0011): the canon bans Go for new work and the
+template's gates enforce it, so the plan's Go launcher was not available without an owner ruling. The choice of Rust over Zig is the one the owner's rulings of 2026-11-26 below (the line ceiling for "the Rust launcher") presuppose; no separate ruling naming it is recorded in this repository, so the owner may wish to confirm it.
 
 NOTE: Superseded in part (2026-11-26, owner ruling): the line ceiling for our own launcher code is 2,000, not 1,000. Measured with standard
 rustfmt, milestone 2 of the Rust launcher has 1,265 lines; all of Phase 1 is projected at about 1,700 to 1,800.

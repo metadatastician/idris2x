@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: MPL-2.0
 # SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell
 # idris2x.sh — Phase 0 prototype launcher: resolve → fetch → verify → atomic install → direct exec.
-# RETIRED (ADR 0016, 2026-11-30) as a launcher: no gate drills it, and it is not kept in step with the Rust launcher.
+# RETIRED (ADR 0016, 2026-11-30) as a launcher: the chaos gate no longer drills it, and it is not kept in step with the
+# Rust launcher. wiki-sync.yml still runs `dx-golden.sh --check` through it, for the error catalogue.
 # Its `__render` hook (render.jq over errors.toml) is still how chaos.sh gets the expected text of a message.
 # It proved the state machine, environment contract and error taxonomy before the Rust launcher existed, and stays as a
 # record of that. Do not port new behaviour to it.
