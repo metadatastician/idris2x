@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+= ADR 0014. The compiler installs packages under a per-capsule prefix outside the store
+
+Date: 2026-11-30
+
+== Status
+
+Proposed. It amends the `IDRIS2_PREFIX` row of ADR 0005 for the compiler only. The rest of ADR 0005 stands.
+
+The change was first made in PR #20 (Codex, `codex/idris2x-production-acceptance`). The owner ruled on 2026-11-30
+that #20 be split into focused PRs, and this ADR records the part that repairs the store.
+
+== Context
+
+ADR 0005 sets `IDRIS2_PREFIX=<store>` for every program the launcher starts. Idris 2 reads that prefix for its
+libraries and support files. It also *writes* there: `idris2 --install <pkg>.ipkg` copies the package's build output to
+`$IDRIS2_PREFIX/idris2-<version>/<pkg>-<pkg version>/`.
+
+So a user who installs a package through `idris2x exec -- idris2 --install …` writes into the content-addressed store.
+After that:
+
+* `idris2x verify` reports `E-HASH-MISMATCH/store-modified`. The capsule no longer matches the `sha256sums.txt` it was
+  installed with. I2 (atomic or absent) and I5 (verify before trust) both fail for an entry that idris2x itself
+  marked `.complete`.
+* The fix that `store-modified` printed (`rm -rf <dir> && idris2x install --locked`) deletes the user's packages along
+  with the damage.
+* Two projects that pin the same capsule share one package set, written into a directory each believes is read-only.
+
+The store must stay exactly what the archive digest says. User packages need somewhere else to go.
+
+== Decision
+
+. When the launcher starts the compiler (`exec … idris2`, and the variables `env` prints), it sets:
++
+[cols="1,2",options="header"]
+|===
+| Variable | Value
+| `IDRIS2_PREFIX` | `<cache>/packages/sha256-<digest>`: where Idris 2 writes installed packages. It is per capsule, so two capsules never share packages.
+| `IDRIS2_PACKAGE_PATH` | `<store>/idris2-<version>`: the capsule's stock packages, so the prelude and base still resolve.
+| `IDRIS2_DATA` | `<store>/idris2-<version>/support`
+| `IDRIS2_LIBS` | `<store>/idris2-<version>/lib`
+|===
++
+With `--inherit-env`, an inherited value of the last three is kept *before* the capsule's entry (`inherited:capsule`).
+An inherited `IDRIS2_PREFIX` is never kept, because a prefix is where writes go. Every other row of ADR 0005 is
+unchanged. Probes, `selftest` and `run` (Chez) still use `IDRIS2_PREFIX=<store>`; they install nothing.
+. Without `--inherit-env`, `DESTDIR` is cleared for the compiler, and `env` unsets it, because Idris 2 honours it when
+installing and it would send the writes elsewhere again.
+. The capsule path passed to the compiler is absolute, so a relative `IDRIS2X_CACHE` cannot make the search paths
+depend on the working directory.
+. The launcher creates no package directory when it starts the compiler; Idris 2 creates what it writes. If
+`<cache>/packages`, the per-capsule prefix or its `idris2-<version>` directory exists but is not a real directory
+(for example a symbolic link), or the capsule's path holds `:`, which Idris 2 reads as a separator in its search paths, the compiler does not start.
+The error is a new case, `E-STORE-IO/package-path` (exit code 24, as for every `E-STORE-IO` case).
+. The fix that `E-HASH-MISMATCH/store-modified` prints moves the damaged directory to a fresh backup beside it
+(`mv -- <dir> "$(mktemp -d -- <dir>.backup.XXXXXXXX)"`), and only then reinstalls. Stores damaged by earlier
+launchers may hold user packages, so the fix keeps them.
+
+== Consequences
+
+=== Positive
+* `verify` stays true after any use of the compiler. The store is written only by `install` (I2, I5).
+* Packages are kept per capsule. A pin change gives a fresh, empty package set, so packages built by one compiler
+  version are never loaded by another.
+* `gc` of a capsule leaves its package prefix in place, because `gc` touches only names it writes (GC-1).
+
+=== Negative
+* `gc` does not yet remove a package prefix whose capsule it removed. Such prefixes are left behind, and `gc` does not
+  list them (the same gap as review point P3 in the roadmap).
+* The prototype launcher (`scripts/proto/idris2x.sh`) does not implement this, so the chaos suite cannot compare the
+  two launchers here (the same kind of gap as review points P5 and P8).
+* The prefix is not package management: idris2x resolves, fetches and versions no package (IS-NOT: pack). It only
+  decides where the compiler's own writes land.
+
+=== Neutral
+* A compiled program started outside the launcher inherits the shell's environment, including any
+  `SCHEMEHEAPDIRS` from another Chez. Run compiled programs through `idris2x exec` or `run`, or clear that variable.
+  That is ADR 0005's reset doing its job, not a change here.
