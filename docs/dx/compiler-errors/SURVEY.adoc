@@ -234,17 +234,75 @@ Whether the expected/given labels mislead novices is an open question for the pe
 Unchecked: several of these repositories carry `LICENSES/AGPL-3.0-or-later.txt`, and which files that covers was not
 checked. Nothing was copied from any of them.
 
-== The two repositories the desk could not find
+== The compresence trope tool and the voking framework
 
-Searched with `gh api search/repositories` and `search/code` over hyperpolymath, metadatastician and
-catachresis-colloquium, and by grep of the clones. No repository is named "compresence" or "voking". Candidates, for
-the owner to confirm:
+The owner confirmed on 2026-11-30 which repositories these are:
 
-* "Compresence trope tool". `hyperpolymath/trope-particularity-workbench` defines compresence as the bearer
-  relation ("an object just _is_ a bundle of mutually compresent tropes", `docs/background.adoc`); it is
-  documentation-only. Its verified core is `hyperpolymath/trope-checker`.
-* "Voking framework". `hyperpolymath/vocarium` ("an experimental trope database: a store for vokeable particulars")
-  with `hyperpolymath/hermeneia` ("a voking language for querying what a particular can become under a use"). Also
-  the `trope-voker` skill in `metadatastician/ai-skills` (`skills/skills/trope-voker/SKILL.md`).
+* the "compresence trope tool" is `hyperpolymath/trope-particularity-workbench`, with `hyperpolymath/trope-checker`
+  as its verified core;
+* the "voking framework" is `hyperpolymath/vocarium` with `hyperpolymath/hermeneia`, plus the `trope-voker` skill in
+  `metadatastician/ai-skills`.
 
-No candidate has any visible link to Idris 2 error messages.
+They were read as shallow clones, read only, on 2026-11-30. None contains Python, TypeScript, Go or Nix. No test or
+build of theirs was run.
+
+[cols="2,4,1",options="header"]
+|===
+| Repository | What it offers error explanation and teaching (evidence) | Verdict
+
+| hyperpolymath/trope-particularity-workbench
+| "A diagnostic vocabulary for _property-instance individuation and loss_"; "This repository is documentation only"
+  (README.adoc). It names nine effects on a property-instance, relative to a *use-model* (what the instance is for).
+  It is about information *lost* as a value moves, not about mistakes. Two things transfer:
+  +
+  * the entry format: definition, a test against the nearest neighbour, and a worked example (`vocabulary/*.adoc`). That
+    is a good shape for an error page ("not to be confused with ...");
+  * a drill trainer in rounds with a score (`assets/particularity-trainer.html`).
+| borrow the page format and the drill idea
+
+| hyperpolymath/trope-checker
+| "a pure function from a language-neutral _Trope IR_ to a sufficiency verdict", with a witness edge when insufficient
+  (README.adoc). It has an Idris 2 core (`src/idris2/Checker/*.idr`), a Rust second core, and a conformance corpus
+  shared by both, whose rejected fixtures each have a named reason (`tests/conformance/`). It answers a different
+  question from error messages. Its Lean proofs use Mathlib, which is outside the estate's no-Mathlib rule.
+| borrow: a shared conformance corpus, and a named witness for each failure
+
+| hyperpolymath/vocarium
+| "a trope database: a structured store of vokeable particulars" (README.adoc). Only the invoke slice is implemented,
+  as a Zig store (`src/store/*.zig`). One idea transfers: the same instance can get opposite verdicts under two
+  use-models, as one message can be fine for an expert and insufficient for a learner.
+| not now; borrow the audience-relative verdict
+
+| hyperpolymath/hermeneia
+| "a voking language for querying what a particular can become under a use" (README.adoc). Only `invoke` is
+  implemented; the other six operations are refused as unimplemented. Its "evoke" (find neighbours within a loss
+  bound) would mean "show similar errors", but it does not exist yet. It still holds retired `.a2ml` files.
+| not relevant yet
+
+| metadatastician/ai-skills, `skills/skills/trope-voker`
+| A prompt skill for trope capture and classification (`SKILL.md`). Two things transfer: its capture-card fields, and
+  its failure-mode table with symptom and repair, which is the shape of an explanation page. It describes the
+  workbench as an interactive environment, which the workbench's own README contradicts ("documentation only").
+| borrow the card fields and the symptom/repair table
+|===
+
+Unchecked: vocarium and hermeneia carry `LICENSES/AGPL-3.0-or-later.txt` next to an MPL-2.0 top-level licence, and
+which files, if any, are under AGPL was not checked. Nothing was copied from either.
+
+=== How the three levels of this design map onto trope concepts
+
+This is the surveyor's interpretation; none of these repositories claims it.
+
+* *A specific error in a user's program* maps cleanly onto a trope, a particular:
+** quality: the inconsistency;
+** bearer: the expression at the span;
+** context: the module and the user's goal;
+** record: the compiler version and how the diagnostic was produced.
+* *An error class* would be a resemblance class of tropes. None of the tools stores classes as first-class objects.
+* *An explanation page* has no counterpart. The nearest are the workbench's entry format and the skill's
+  symptom/repair table.
+* *A use-model* maps well onto an *audience*: learner, expert or tool. That gives one testable idea for this lab:
+  judge a rendered message as sufficient or insufficient for a declared audience, and name the lost field as the
+  witness. For example, the stock "Mismatch between: A and B" loses the roles, and so is insufficient for a learner.
+* The tools' effect calculus describes how *our rendering* loses information, not the user's mistake. A compiler error
+  is a failed constraint, not a degraded property.
