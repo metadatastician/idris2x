@@ -122,6 +122,11 @@ Read on 2026-11-30:
 * ADR 0012 types diagnostic text by its provenance, with an Idris 2 model in
   `verification/proofs/idris2/Diagnostics/Provenance.idr`.
 
+The DX plan `docs/dx/PLAN-2026-11.adoc` (WP10, merged in #21 on 2026-11-30) covers idris2x's *own* output, and this
+work does not overlap it. There is one join. WP10 item 2 makes `idris2x explain` forgiving and offline, and the same
+command could serve the compiler's `IDR-` explanation pages from the capsule, offline. That would be a data addition,
+not launcher code. It is proposed here, not done.
+
 The compiler work reuses all three ideas. Codes are data and append-only. The explanation pages play the part of the
 runbooks. Roles are provenance, the same idea ADR 0012 applies to channel text. This design is a sibling of the
 launcher's catalogue: its codes are a separate namespace (`IDR-`), never mixed into `errors.toml`, because the
