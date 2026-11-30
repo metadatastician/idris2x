@@ -91,6 +91,9 @@ jobs:
         run: |
           set -euo pipefail
           cargo build --locked --release --bin idris2x --example fixture_server
+      - name: Sudoku oracle refusals (awk oracle must fail wrong solvers; no capsule, seconds)
+        working-directory: src
+        run: bash tests/sudoku_oracle_test.sh
       - name: Run the chaos suite, both launchers, both styles
         working-directory: src
         env:
