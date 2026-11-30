@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+= Consumer proof-lane kit
+
+How an estate repository takes its Idris 2 compiler from idris2x for its proof lane: pinned, digest-verified, and the
+same on every machine. It is written for the first consumers (heron-polyfeed-reader, then bofj-kitt) and works for any.
+
+*State (2026-11-30).* Nothing is released yet. This kit has been run end to end against a capsule built from the
+pinned sources and a channel signed with a throwaway key (`rehearse.sh`, below). A consumer can adopt it now with a
+self-built launcher, or wait for the first release.
+
+== What goes into the consumer repository
+
+[cols="1,3",options="header"]
+|===
+| File | Purpose
+| `idris2x.toml` | Asks for `idris2 = "0.8.0"`. Until the first release, it also names the channel and its key.
+| `idris2x.lock` | Written once by `idris2x pin 0.8.0` and committed. It holds the capsule digest per target. CI never pins; it only installs what the lock says.
+| `proof-lane.sh` | The lane: install the locked capsule, verify it, print the compiler version, type-check.
+| a section 6 deviation record | Until PROOF-POLICY section 6 names idris2x, the lane is a recorded deviation (below).
+|===
+
+`src/Seam.idr` and `seam.ipkg` are stand-ins for the consumer's own Idris 2 sources, and are not copied.
+
+== The CI step
+
+The lane needs the launcher, the lock and the sources. No other network access is needed once the capsule is cached.
+Until the first release the launcher is built from a pinned idris2x commit:
+
+[source,bash]
+----
+cargo install --locked --git https://github.com/metadatastician/idris2x --rev <commit> idris2x
+./proof-lane.sh --ipkg <package>.ipkg          # or: ./proof-lane.sh src/A.idr src/B.idr
+----
+
+That `cargo install` line was run on 2026-11-30 with `--rev c4df559` (main at the time) and built `idris2x 0.1.0`.
+
+After the first release, the launcher is downloaded from the release and checked against its `SHA256SUMS`, and the
+`cargo install` line goes. Cache `$XDG_CACHE_HOME/idris2x` (default `~/.cache/idris2x`) keyed on the lock's hash to
+skip the capsule download. A cache hit is still verified (`idris2x verify`).
+
+== The section 6 deviation record
+
+Until `standards` PROOF-POLICY section 6 lists idris2x, each consumer records the deviation, for example in its
+`verification/proofs/README.adoc`:
+
+----
+deviation:
+  tool: idris2 (+ chez-scheme), installed by idris2x <launcher commit or version> from capsule sha256:<digest in idris2x.lock>
+  asserted: idris2 0.8.0, chez 10.4.1        # from idris2x.lock [toolchain]
+  check: proof-lane.sh                        # idris2x verify, then idris2 --version; fails the run on mismatch
+  why: Guix has no idris2 package; mise cannot provide it; pack builds unpinned from source
+----
+
+== Switching to the release channel
+
+After the first idris2x release:
+
+. set `url` and `key` in `idris2x.toml` to the release channel (or drop both, once a launcher release embeds the key);
+. run `idris2x pin 0.8.0` and commit the new `idris2x.lock`;
+. replace the `cargo install` line with the release download, checked against `SHA256SUMS`.
+
+== Rehearsal (run from the idris2x checkout)
+
+[source,bash]
+----
+cargo build --locked --release --bin idris2x --example fixture_server
+examples/consumer-proof-lane/rehearse.sh <chez-prefix> <idris2-prefix> <work-dir>
+----
+
+It packs a capsule, signs a channel with a throwaway key, plays the consumer (pin, then `proof-lane.sh`), and checks
+three refusals: a broken proof, a lock whose digest names other bytes, and a lock with no capsule for the machine.
+The run on 2026-11-30 (Chez 10.4.1 and Idris 2 v0.8.0 built from their pinned sources, x86_64 Linux) ended
+`rehearse: OK`, and refused the three with an Idris 2 type error, `E-HASH-MISMATCH` and `E-PIN-NOT-FOUND`.
