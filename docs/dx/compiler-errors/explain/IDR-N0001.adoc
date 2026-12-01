@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+= IDR-N0001: undefined name
+
+Status: lab prototype (idris2x). Not an Idris 2 error code.
+
+== What it means
+
+Idris looked for a definition with exactly this name in the current module and everything it imports, and found none.
+Names are case-sensitive: `Length` is not `length`.
+
+When a defined name is close in spelling, Idris 2 already suggests it ("Did you mean"); the prototype keeps that
+suggestion and marks it confident when there is exactly one candidate.
+
+== Broken example
+
+Checked by `tests/diagnostics-lab/test.sh`: this must fail with IDR-N0001.
+
+[source,idris]
+----
+include::../../../../tests/diagnostics-lab/explain-examples/N0001Broken.idr[lines=3..]
+----
+
+== Fixed example
+
+[source,idris]
+----
+include::../../../../tests/diagnostics-lab/explain-examples/N0001Fixed.idr[lines=3..]
+----
+
+== Common causes
+
+* A typing slip (`doubel` for `double`).
+* Wrong capitalisation (`Length` for `length`).
+* A name from a module that is not imported, such as `fromList` without `import Data.Vect`.

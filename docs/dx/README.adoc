@@ -12,6 +12,9 @@ exist yet; what runs today runs in the bash prototype under `scripts/proto/`.
 * link:ADOPTION.adoc[Adoption]: what would make the Idris 2 community want this, and the decisions that are the owner's.
 * link:PLAN-2026-11.adoc[DX plan (WP10)]: the work after consumer qualification, with the baseline measured on 2026-11-30.
 * link:../decisions/0012-provenance-typed-diagnostics.adoc[ADR 0012]: provenance-typed diagnostics (proposed).
+* link:compiler-errors/DESIGN.adoc[Compiler errors (lab)]: structured diagnostics for the Idris 2 compiler itself, proven here and
+  meant for upstream; with its link:compiler-errors/SURVEY.adoc[survey], link:compiler-errors/RUBRIC.adoc[rubric] and
+  link:compiler-errors/RESULTS.adoc[results]. A lab prototype, not shipped.
 
 == Checking it
 

@@ -1,0 +1,11 @@
+1/1: Building C09ProofPlus (C09ProofPlus.idr)
+Error: While processing right hand side of plusZeroR. Can't solve constraint between: n and plus n 0.
+
+C09ProofPlus:8:15--8:19
+ 4 | 
+ 5 | -- A proof whose sides do not reduce to the same thing.
+ 6 | total
+ 7 | plusZeroR : (n : Nat) -> n + 0 = n
+ 8 | plusZeroR n = Refl
+                   ^^^^
+

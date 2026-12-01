@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+= Scoring rubric for compiler error messages
+:toc: macro
+
+Fixed on 2026-11-30, before any message was recorded or scored. It is committed in its own commit, ahead of the
+recorded outputs and the scores, so the order can be checked in `git log`. Any later change to a criterion is a new
+rubric version, and every score made under the old one is re-scored and both sets are kept.
+
+== Unit and scale
+
+One *message* is the complete text the tool prints for one corpus program (stock: `idris2 --check`; new: the
+`idris2-diag` lab renderer). Each message is scored on eight criteria, each 0 or 1. Results are reported per criterion
+as counts with their denominator (for example `R2: 3 of 12`), never as a bare percentage, and never summed into one
+number: the criteria are not commensurable.
+
+== Criteria
+
+Each criterion names where it comes from. The prior-art survey (`SURVEY.adoc`) gives
+the sources in full.
+
+[cols="1,3,4,2",options="header"]
+|===
+| ID | Criterion | Scores 1 only if | Origin
+| R1 | Location
+| The message names the file, line and column of the expression at fault, and that is where the fault is.
+| Becker et al. 2019 guidelines; rustc spans
+| R2 | Roles of the two types
+| Each type is labelled with its role (which one the context *expected*, which one the program *gave*); "mismatch
+  between A and B" with no roles scores 0. For an undefined name, it says what was looked up and where.
+| Elm "Compiler errors for humans"; Marceau et al. 2011 (the student cannot tell which side is theirs)
+| R3 | Focus
+| When the two types are compound, it singles out the part that differs (for example `n` against `n + m` inside
+  `Vect _ a`). When neither type is compound, it scores 1 if it adds nothing that hides the difference.
+| Elm type diffs; type-error localisation literature
+| R4 | Plain-language why
+| One sentence says why this is an error in words a reader new to dependent types can follow, and uses no term
+  internal to the checker (unify, constraint, metavariable, `?postpone`) unexplained.
+| Becker et al. 2019 ("use plain language"); Elm
+| R5 | Actionable fix
+| It suggests at least one next step that is the intended fix recorded in `tests/diagnostics-lab/corpus/intended-fixes.toml`, or one that,
+  applied by hand, makes the program check.
+| Becker et al. 2019 ("provide a solution"); rustc `help:` suggestions
+| R6 | Nothing misleading
+| Nothing it says is false for this program, and no suggestion it makes would make things worse. A message with no
+  suggestion can still score 1.
+| Marceau et al. 2011 (misleading messages cost most)
+| R7 | Explanation reference
+| It carries a stable code or link to a longer explanation of this class of error.
+| rustc `--explain` and the error index; Lean 4 error explanations
+| R8 | Machine-readable form
+| The same facts (location, roles, both types, suggestions) are available in a documented structured form an editor
+  or the language server can consume without parsing prose.
+| rustc `--error-format=json`; Elm `--report=json`; LSP `Diagnostic`
+|===
+
+== Procedure
+
+. Record both outputs for every program with `tests/diagnostics-lab/run-corpus.sh`; the outputs are committed byte for byte.
+. Score each message against the table, writing one line per message and criterion with a short reason.
+. Report counts per criterion for each tool, with the denominator.
+
+== Known limits of this rubric (stated before scoring)
+
+* *One rater.* The first scoring is by the agent that also wrote the new renderer, which biases it towards the new
+  output. A second, independent rater (a person) is proposed to the owner; agreement would then be reported as counts.
+* *Authored corpus.* The programs imitate common beginner mistakes; none is a real user's program. A mined corpus is
+  proposed to the owner.
+* *Criteria are about the message, not the learner.* Whether people fix errors faster with the new text is an
+  experiment with people (Becker 2016; Denny et al. 2014 found no effect for enhanced syntax messages). This rubric
+  does not measure it, and no result here claims it.

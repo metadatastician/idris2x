@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: MPL-2.0
+# SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell
+#
+# The intended fix for each corpus program, written on 2026-11-30 BEFORE any
+# compiler output was recorded or scored (see docs/dx/compiler-errors/RUBRIC.adoc, criterion R5).
+# A message earns R5 only if a suggestion it makes is this fix, or an
+# equivalent one that, applied by hand, makes the file type-check.
+# Provenance: the programs were written by an agent to imitate common
+# beginner mistakes; none is mined from a real user report (see tests/diagnostics-lab/README.adoc).
+
+[C01NatInteger]
+class = "type-mismatch"
+fix = "convert the Nat: `count xs = cast (length xs)` (or natToInteger)"
+
+[C02StringChar]
+class = "type-mismatch"
+fix = "use a character literal: `initial = 'J'`"
+
+[C03MissingArg]
+class = "type-mismatch"
+fix = "supply the missing argument: `three = add 1 2`"
+
+[C04VectLength]
+class = "type-mismatch"
+fix = "change the result type to `Vect (n + m) a`"
+
+[C05ListVect]
+class = "type-mismatch"
+fix = "convert the List: `toV xs = fromList xs`"
+
+[C06ArgOrder]
+class = "type-mismatch"
+fix = "swap the arguments: `hello = greet \"Ada\" 3`"
+
+[C07ReturnIO]
+class = "type-mismatch"
+fix = "perform an IO action: `main = putStrLn \"done\"`"
+
+[C08MaybeUnwrap]
+class = "type-mismatch"
+fix = "handle the Maybe: `case safeHead xs of Nothing => 0; Just x => x + 1` (or map/fromMaybe)"
+
+[C09ProofPlus]
+class = "type-mismatch"
+fix = "use the library lemma: `plusZeroR n = plusZeroRightNeutral n` (or prove by induction)"
+
+[C10TupleOrder]
+class = "type-mismatch"
+fix = "swap the components: `swapped = (1, \"one\")`"
+
+[C11UndefinedTypo]
+class = "undefined-name"
+fix = "correct the spelling: `doubel` -> `double`"
+
+[C12UndefinedCase]
+class = "undefined-name"
+fix = "use the Prelude name `length`"

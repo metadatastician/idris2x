@@ -1,0 +1,11 @@
+1/1: Building C11UndefinedTypo (C11UndefinedTypo.idr)
+Error: While processing right hand side of four. Undefined name doubel. 
+
+C11UndefinedTypo:12:8--12:14
+ 08 | double x = x * 2
+ 09 | 
+ 10 | total
+ 11 | four : Nat
+ 12 | four = doubel 2
+             ^^^^^^
+Did you mean: double?

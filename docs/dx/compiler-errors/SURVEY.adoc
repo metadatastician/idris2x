@@ -1,0 +1,308 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+= Survey: compiler error messages, explanations and editor support for Idris 2
+:toc:
+
+Date: 2026-11-30. Scope: what the estate and prior art offer for Idris 2's error messages, explanations,
+learning support, editor support and teaching. Read-only: nothing outside this repository was changed.
+
+Sourcing rule: every claim names the file or page it was read from. A path into another repository is written relative to
+that repository's `src` directory and is always next to the repository's name: Idris 2 paths are at tag `v0.8.0`,
+idris2-lsp paths at its `main` branch, and estate paths at the commit read on 2026-11-30. Where only an abstract, metadata or a second-hand
+summary was read, it says so. Estate repositories were read as shallow clones on 2026-11-30, so their dates are the
+date of their newest commit only.
+
+== The finding that shapes the design
+
+Idris 2 already builds a structured value for every error. `data Error` in `Core/Core.idr` has about 80
+constructors. For example, `CantConvert` and `CantSolveEq` carry a location, the context, the environment and both
+terms, and `WhenUnifying` wraps an inner `Error`, so the outer pair holds the whole types and the innermost pair holds
+the part that differs.
+
+That structure is then flattened to prose in one place: `perrorRaw` in `Idris/Error.idr`. Every consumer reads
+the prose.
+
+* The REPL prints the prose.
+* The IDE protocol's error reply is `(:return (:error String [HIGHLIGHTING]) ID)`, a string with no position field
+  (idris2.readthedocs.io, "IDE protocol").
+* idris2-lsp sends the rendered, de-annotated string as the LSP `message`, with `code`, `tags` and `data` all
+  `Nothing` (`Server/Diagnostics.idr`). It fills `relatedInformation` from the error constructor when it is in
+  the same file.
+
+Two facts were checked in the 0.8.0 source and confirmed by running it (see `RESULTS.adoc`):
+
+* No Idris 2 error has a code or a stable name; constructors are the only identity.
+* *The two types in a mismatch have no recorded roles.* `checkExp` passes them as `got`, then `expected`
+  (`TTImp/Elab/Check.idr`, `convertWithLazy True fc elabinfo env got exp`). But other call sites pass other pairs,
+  and `convertErrorS` in `Core/Unify.idr` swaps the inner pair when its `swap` flag is set. A printer therefore
+  cannot say which type the program gave and which the context expected. The stock text avoids the question with
+  "Mismatch between: A and B".
+
+So the most valuable upstream change is small and structural: keep the structure to the boundary, and record the
+roles where the error is thrown. Prose improvements follow from that.
+
+== Prior art beyond the estate
+
+=== Elm
+
+Source: Czaplicki, "Compiler Errors for Humans", 2015, https://elm-lang.org/news/compiler-errors-for-humans; the
+`--report=json` format read in the compiler source (`compiler/src/Reporting/Error.hs`, `Doc.hs`,
+`builder/src/Reporting/Exit/Help.hs`).
+
+* Show the code as written, with line numbers, not a pretty-printed version of it.
+* Every message carries a hint written in terms of the user's code ("the first argument to function `isOver50`").
+* Short context above the snippet, specific hints below it.
+* Constraint provenance: each type constraint got "an extra bit of info", at no measurable cost. That is exactly
+  the role information Idris 2 lacks.
+* The JSON report is `{"type":"compile-errors","errors":[...]}`. Each problem has `title`, `region` and `message`,
+  and the message is an array of strings and styled chunks, so editors need no second pretty-printer.
+* Elm keeps a catalogue of programs that trigger errors, used as a regression suite. The corpus here follows it.
+
+=== Rust
+
+Sources: https://rustc-dev-guide.rust-lang.org/diagnostics.html,
+https://rustc-dev-guide.rust-lang.org/diagnostics/error-codes.html, https://doc.rust-lang.org/error_codes/E0308.html
+and https://doc.rust-lang.org/rustc/json.html.
+
+* A diagnostic has a level and a code (`E0308`). It has primary and secondary spans with labels, plus notes and help.
+  Each suggestion carries an applicability: `MachineApplicable`, `HasPlaceholders`, `MaybeIncorrect` or
+  `Unspecified`. Only the first is applied mechanically, by `cargo fix`.
+* Style rules from the guide:
+** plain English "a tired programmer could understand on a small screen";
+** the smallest span that identifies the issue;
+** one message per error;
+** code in backticks;
+** long explanations go to `--explain`.
+* Each code ships a Markdown explanation whose examples are tested. The explanation says *why*, not only a fix.
+* `--error-format=json` writes one object per line. The object carries `code{code,explanation}` and `spans[]`, with
+  `is_primary`, `label`, `suggested_replacement` and `suggestion_applicability`. It also carries `rendered`, so tests
+  check the structured and human forms together.
+
+=== Lean 4
+
+Sources: https://lean-lang.org/doc/reference/4.27.0/Error-Explanations/,
+https://lean-lang.org/doc/api/Lean/ErrorExplanation.html and https://lean-lang.org/doc/api/Lean/Message.html.
+
+* Named error explanations: names such as `lean.unknownIdentifier` and `lean.synthInstanceFailed`. Each has a
+  summary, a `sinceVersion` and an optional `removedVersion`. The earliest listed is 4.22.0.
+* An error thrown with `throwNamedError` shows a link to its manual page.
+* Each explanation has a broken example, which must raise the error, and a fixed example, which must compile. Both
+  are checked.
+* `MessageData` is a structured, lazily rendered tree. It can embed goals (`ofGoal`) and widgets with a plain-text
+  fallback.
+* *Not verified:* the InfoView goal display; its documentation was not read.
+
+=== Agda
+
+Sources: https://agda.readthedocs.io/en/latest/tools/emacs-mode.html and
+https://agda.readthedocs.io/en/latest/tools/command-line-options.html.
+
+* Interaction is built on holes:
+** goal type and context: `C-c C-,`;
+** refine: `C-c C-r`;
+** case split: `C-c C-c`;
+** auto: `C-c C-a`.
+* Problem classes are colour-coded in the source: unsolved metas, termination, coverage and positivity each have a
+  colour.
+* Warnings have names and can be switched on or off one at a time (`-W NAME`). Error names are listed by
+  `agda --help=error`. There are no numeric codes.
+
+=== Idris 2 issues on this subject
+
+The issue bodies could not be read: the API refused them with 403. Titles and states only:
+
+* #305 (open), "unhelpful error message while unifying identical types";
+* #1435 (open), "Mismatch between identical names in a dependent record field";
+* #2397 (closed), "Display types if they mismatch in error message";
+* #945 (closed), "Confusing error message for 'Can't solve constraint'";
+* #1230 (closed), "Improve out-of-scope error messages by listing existing similar names". This is the existing
+  `MaybeMisspelling` "did you mean", which the prototype reuses.
+
+=== Studies
+
+* Barik et al., ICSE 2017, DOI 10.1109/ICSE.2017.59 (full text read). Eye tracking, 56 participants:
+** developers do read error messages;
+** reading them is as hard as reading code;
+** reading difficulty predicts task correctness.
+* Barik, Ford, Murphy-Hill, Parnin, ESEC/FSE 2018, DOI 10.1145/3236024.3236040 (abstract only). 68 professional
+  developers:
+** they preferred messages with a proper argument structure when no resolution was offered;
+** they accepted a weak argument if it came with a resolution.
+* Becker, SIGCSE 2016, DOI 10.1145/2839509.2844584 (full text read). Enhanced Java messages in a controlled CS1 study:
+** fewer errors overall;
+** fewer repeated errors.
+* Denny, Luxton-Reilly and Carpenter, ITiCSE 2014, DOI 10.1145/2591708.2591748 (metadata only). Enhanced *syntax*
+  messages showed no clear benefit. The evidence is mixed.
+* Marceau, Fisler and Krishnamurthi, SIGCSE 2011, DOI 10.1145/1953163.1953308, and Onward! 2011,
+  DOI 10.1145/2048237.2048241 (both read). Two principles: "Error messages should not propose solutions" and "should
+  not prompt students towards incorrect edits". They also warn that "expected ... found" wording blames the use site
+  and presumes the definition is right. Their SIGCSE rubric codes *students' edits*
+  (`DEL`/`UNR`/`DIFF`/`PART`/`FIX`), not message text, so it needs logged sessions.
+* Wrenn and Krishnamurthi, Onward! 2017, DOI 10.1145/3133850.3133862 (read). An error report is a classifier:
+  score its precision and recall over the program facts relevant to the repair.
+* Eremondi, Swierstra and Hage, Open Computer Science 2019, DOI 10.1515/comp-2019-0001 (read). On dependent types,
+  with Agda and Idris examples. The problems they name:
+** left-to-right bias;
+** messages that read as traces of the checker;
+** no repair hints.
++
+The remedies they propose: replay graphs, error-tolerant unification, counter-factual unification, and
+Helium-style heuristics (argument permutation, argument count, index permutation).
+* Seidel et al., OOPSLA 2017, DOI 10.1145/3138818 (abstract only). A model learned from fixes localises type
+  errors; its top location was right 72% of the time, against 56% for SHErrLoc and 44% for OCaml. Chen and Erwig,
+  POPL 2014 (counter-factual typing), and Helium (Heeren et al. 2003) were read second-hand only.
+* Becker et al., ITiCSE working group 2019, DOI 10.1145/3344429.3372508: *not accessed*. Only a paraphrase of its
+  ten guideline headings was read, at
+  https://neverworkintheory.org/2021/09/02/compiler-error-messages-considered-unhelpful.html. The rubric's "Origin"
+  column cites it on that basis.
+
+=== Tension that the design must respect
+
+Marceau et al. (novices) advise against proposing fixes and against "expected/given" wording. Barik 2018
+(professionals), Elm and Rust favour resolutions. The prototype answers both:
+
+* every suggestion is marked as confident or possible, and a mismatch with no known fix gets no suggestion;
+* the "why" sentence talks about the two types meeting, not about the user being wrong.
+
+Whether the expected/given labels mislead novices is an open question for the people experiment (decision D5 in
+`DESIGN.adoc`). The rubric was fixed before this tension was found and is not changed (see `RESULTS.adoc`).
+
+== The estate
+
+[cols="2,4,1",options="header"]
+|===
+| Repository | What it offers Idris 2 errors, explanations, learning or editors (evidence) | Verdict
+
+| hyperpolymath/nextgen-language-evangeliser
+| "Duolingo / Rosetta Stone for programming languages": six graded correspondence kinds, each with a pedagogy
+  (README.adoc:42-54). The data is in JSON cartridges (`cartridges/reference/*.cartridge.json`), run by Deno
+  JavaScript. It has no Idris 2 cartridge; Idris appears only as its own ABI (`interface/Abi/Correspondence.idr`).
+| *adopt for teaching*: an "Idris 2 from Haskell / Agda / Lean" cartridge of false friends would sit behind each
+  explanation page
+
+| hyperpolymath/typell
+| Structured diagnostics already: each `TypeError` variant carries a `Span` and a `hint`, "designed to be
+  serializable ... over the JSON-RPC bridge to PanLL" (`crates/typell-core/src/error.rs`). LSP support is unchecked
+  (ROADMAP.adoc:191).
+| borrow: its schema agrees with the `Diagnostic` record here
+
+| hyperpolymath/echidna
+| An Idris 2 prover backend, `rust/provers/idris2.rs` (1,315 lines). It runs `idris2 --check`, extracts goals
+  and suggests tactics heuristically (intro, cases or induction on Nat/List/Vect, search), and has
+  `training_data/proof_states_idris2.jsonl`. It has no human-facing error explanation.
+| borrow later: hole and tactic suggestions, a "next step" source for proof errors
+
+| hyperpolymath/kitchenspeak
+| Domain-named diagnostic families (`CURDLE`, `OVER_TORQUE`, ...) tied to an Agda proof (`proofs/agda/NoCurdle.agda`);
+  "the original class teaching artefact" (README.adoc:58). It has no LSP yet.
+| borrow: name each error by what the user meets, and tie each name to its proof
+
+| hyperpolymath/wokelang
+| A Rust LSP (`tower-lsp`, `lsp/handlers/`) with linter codes (`linter/mod.rs:118`). Its parse errors are
+  published at 0:0, not at a span (`lsp/handlers/diagnostics.rs`).
+| borrow: LSP skeleton; it also shows the cost of dropping spans
+
+| hyperpolymath/my-lang
+| `crates/my-lsp` (tower-lsp) and a constructivist pedagogy with staged levels and assessment criteria
+  (`proofs/me/pedagogy/learning-theory.adoc`).
+| borrow: staged learning levels for explanation pages
+
+| hyperpolymath/panll
+| The Editor Bridge relays diagnostics to eight editors over LSP
+  (`panel-clades/clades/editor-bridge/README.adoc`, "Early development"; AffineScript).
+| possible host for structured diagnostics
+
+| hyperpolymath/proof-burrower
+| Finds where a goal's lemma already lives; it indexes `.thy`, `.v` and `.lean` only
+  (`crates/burrower-core/src/corpus.rs:30-32`).
+| borrow later: needs an `.idr` indexer to answer "this lemma exists: `plusZeroRightNeutral`"
+
+| catachresis-colloquium/tentacles-agentic-syllabus
+| "the *7-tentacles* concept ... reserved and scaffolding-stage ... project metadata only" (README.adoc:8, :21). The
+  seven are not named anywhere in it.
+| not yet: an empty reservation. It is the owner's "seven tentacles" by name, but its content does not exist yet
+
+| hyperpolymath/nextgen-typing, hyperpolymath/llm-grace
+| No error, editor or teaching tooling (READMEs).
+| not relevant
+
+| hyperpolymath/typesnake
+| *Not read.* It is private, and attaching it was refused in this session.
+| unknown
+|===
+
+Unchecked: several of these repositories carry `LICENSES/AGPL-3.0-or-later.txt`, and which files that covers was not
+checked. Nothing was copied from any of them.
+
+== The compresence trope tool and the voking framework
+
+The owner confirmed on 2026-11-30 which repositories these are:
+
+* the "compresence trope tool" is `hyperpolymath/trope-particularity-workbench`, with `hyperpolymath/trope-checker`
+  as its verified core;
+* the "voking framework" is `hyperpolymath/vocarium` with `hyperpolymath/hermeneia`, plus the `trope-voker` skill in
+  `metadatastician/ai-skills`.
+
+They were read as shallow clones, read only, on 2026-11-30. None contains Python, TypeScript, Go or Nix. No test or
+build of theirs was run.
+
+[cols="2,4,1",options="header"]
+|===
+| Repository | What it offers error explanation and teaching (evidence) | Verdict
+
+| hyperpolymath/trope-particularity-workbench
+| "A diagnostic vocabulary for _property-instance individuation and loss_"; "This repository is documentation only"
+  (README.adoc). It names nine effects on a property-instance, relative to a *use-model* (what the instance is for).
+  It is about information *lost* as a value moves, not about mistakes. Two things transfer:
+  +
+  * the entry format: definition, a test against the nearest neighbour, and a worked example (`vocabulary/*.adoc`). That
+    is a good shape for an error page ("not to be confused with ...");
+  * a drill trainer in rounds with a score (`assets/particularity-trainer.html`).
+| borrow the page format and the drill idea
+
+| hyperpolymath/trope-checker
+| "a pure function from a language-neutral _Trope IR_ to a sufficiency verdict", with a witness edge when insufficient
+  (README.adoc). It has an Idris 2 core (`idris2/Checker/*.idr`), a Rust second core, and a conformance corpus
+  shared by both, whose rejected fixtures each have a named reason (`tests/conformance/`). It answers a different
+  question from error messages. Its Lean proofs use Mathlib, which is outside the estate's no-Mathlib rule.
+| borrow: a shared conformance corpus, and a named witness for each failure
+
+| hyperpolymath/vocarium
+| "a trope database: a structured store of vokeable particulars" (README.adoc). Only the invoke slice is implemented,
+  as a Zig store (`store/*.zig`). One idea transfers: the same instance can get opposite verdicts under two
+  use-models, as one message can be fine for an expert and insufficient for a learner.
+| not now; borrow the audience-relative verdict
+
+| hyperpolymath/hermeneia
+| "a voking language for querying what a particular can become under a use" (README.adoc). Only `invoke` is
+  implemented; the other six operations are refused as unimplemented. Its "evoke" (find neighbours within a loss
+  bound) would mean "show similar errors", but it does not exist yet. It still holds retired `.a2ml` files.
+| not relevant yet
+
+| metadatastician/ai-skills, `skills/skills/trope-voker`
+| A prompt skill for trope capture and classification (`SKILL.md`). Two things transfer: its capture-card fields, and
+  its failure-mode table with symptom and repair, which is the shape of an explanation page. It describes the
+  workbench as an interactive environment, which the workbench's own README contradicts ("documentation only").
+| borrow the card fields and the symptom/repair table
+|===
+
+Unchecked: vocarium and hermeneia carry `LICENSES/AGPL-3.0-or-later.txt` next to an MPL-2.0 top-level licence, and
+which files, if any, are under AGPL was not checked. Nothing was copied from either.
+
+=== How the three levels of this design map onto trope concepts
+
+This is the surveyor's interpretation; none of these repositories claims it.
+
+* *A specific error in a user's program* maps cleanly onto a trope, a particular:
+** quality: the inconsistency;
+** bearer: the expression at the span;
+** context: the module and the user's goal;
+** record: the compiler version and how the diagnostic was produced.
+* *An error class* would be a resemblance class of tropes. None of the tools stores classes as first-class objects.
+* *An explanation page* has no counterpart. The nearest are the workbench's entry format and the skill's
+  symptom/repair table.
+* *A use-model* maps well onto an *audience*: learner, expert or tool. That gives one testable idea for this lab:
+  judge a rendered message as sufficient or insufficient for a declared audience, and name the lost field as the
+  witness. For example, the stock "Mismatch between: A and B" loses the roles, and so is insufficient for a learner.
+* The tools' effect calculus describes how *our rendering* loses information, not the user's mistake. A compiler error
+  is a failed constraint, not a degraded property.

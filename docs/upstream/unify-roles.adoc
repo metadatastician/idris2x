@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+= Draft upstream proposal: record which type was expected in Idris 2's unification errors
+:toc:
+
+Status: *draft, not sent.* Owner ruling D2 (2026-11-30): this is the first proposal for idris-lang/Idris2. Nobody
+contacts idris-lang until the owner has approved the text. The estate's rule against generated text upstream
+(`docs/dx/ADOPTION.adoc`) still applies: the owner rewrites or approves every word that is posted.
+
+Paths such as `Core/Unify.idr` are in the Idris 2 compiler at tag `v0.8.0`, relative to its `src` directory.
+
+== Draft issue text (for the owner to edit)
+
+____
+*Unification errors do not record which type was expected*
+
+When elaboration fails to unify two types, the error carries the two terms (`CantConvert`, `CantSolveEq`,
+`WhenUnifying` in `Core/Core.idr`) but not which one the program supplied and which one the context required. The
+printer therefore says "Mismatch between: A and B", and tools built on the IDE mode or idris2-lsp cannot say
+"expected A, got B" either.
+
+The order of the pair is not a reliable substitute. `checkExp` passes the pair as (got, expected), but other call
+sites pass other pairs, and `convertErrorS` in `Core/Unify.idr` reverses the pair when its `swap` flag is set.
+
+Proposal: add a small tag to `CantConvert` and `WhenUnifying` (and possibly `CantSolveEq`), set where each error is
+thrown, and flipped in the same place `convertErrorS` reverses the pair:
+
+[source,idris]
+----
+data Roles = GivenFirst | ExpectedFirst | RolesUnknown
+----
+
+`RolesUnknown` is the honest default for every throw site that has not been reviewed, so the change can land
+incrementally and never claims a role it does not know. The printer and the IDE protocol would then label the two
+types only when the roles are known.
+
+This would also let the error messages put the expected type first, in the order Elm and rustc use.
+____
+
+== Evidence behind it
+
+* *The roles cannot be recovered after the fact* (a theorem, not an opinion). The model
+  `verification/proofs/idris2/Diagnostics/UnifyRoles.idr` proves four things, totally and with no holes, checked on
+  2026-11-30 with Idris 2 0.8.0:
+** T1 and T2: a tag that every swap flips keeps "given" and "expected" fixed through any history of swaps.
+** T3: reading the roles from the position is wrong after a single swap.
+** T4: no function of the untagged pair can return the given term for every history.
++
+A mutant whose swap does not flip the tag fails to type-check (T1 is rejected). The model abstracts the unifier to
+"a history of swap-or-not steps" and says nothing else about Idris 2.
+* *What it buys in practice.* On a 12-program corpus, the lab renderer labels expected and given for 10 programs
+  (stock: 2). Six of those labels come from the outermost `WhenUnifying` under an assumption (A1) that the tag would
+  make a fact. See `docs/dx/compiler-errors/RESULTS.adoc`.
+* *Size of the change* (counted in the `v0.8.0` source, not built):
+** 20 uses of `CantConvert` and 20 of `WhenUnifying` in 14 modules;
+** 18 calls of `convertError` or `convertErrorS` in `Core/Unify.idr`.
+
+== Experiment proposed before any pull request
+
+Nothing below has been done. It is the next step, if the owner approves:
+
+. In a scratch checkout of the `v0.8.0` tag (or `main`), add the tag with `RolesUnknown` everywhere. Build. Run
+  upstream's test suite. Expect *no* output change: this proves the change is invisible on its own.
+. Set the tag at the `checkExp` site and flip it in `convertErrorS`. Run the suite again and list every changed
+  `tests/idris2/*/expected` file. Each change must be a correct role label; count them, with the denominator.
+. Run the lab corpus against the patched compiler and confirm that assumption A1 is now a fact (the lab's roles test
+  passes with no assumption).
+
+The patch lives only in a scratch checkout. idris2x does not fork, patch or ship Idris 2 (its IS-NOT); a patched
+build is evidence for the proposal, not a product.
+
+== Open questions for the owner
+
+* Whether to include `CantSolveEq`. Its pair comes from equality constraints, where "expected" may have no meaning,
+  so `RolesUnknown` may be the right permanent value there.
+* Whether to propose the printer change (labels) in the same pull request or in a second one. One small PR per idea
+  is usually easier for upstream to review.

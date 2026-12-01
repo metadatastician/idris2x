@@ -1,0 +1,16 @@
+error[IDR-T0001]: type mismatch
+  --> C08MaybeUnwrap.idr:13:19
+      |
+   13 | firstPlusOne xs = safeHead xs + 1
+      |                   ^^^^^^^^^^^^^^^
+
+  This expression does not have the type this place needs.
+
+    expected: Nat
+       given: Maybe Nat
+
+  why: The value here has one type, but the place it is used needs another, and Idris found no way to make them the same.
+
+  try:   this is a `Maybe`: handle `Nothing` with `case`, `maybe` or `fromMaybe` before using the value
+
+  explain: https://github.com/metadatastician/idris2x/blob/main/docs/dx/compiler-errors/explain/IDR-T0001.adoc

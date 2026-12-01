@@ -7,6 +7,7 @@ verification/proofs/idris2|ABI/Foreign.idr|gated| the one shipped Idris2 module 
 verification/proofs/idris2|Types.idr|gated| compiles under idris2 0.7.0 (imports Data.Nat); promoted 2026-11-09 when check-proofs.sh reported an unexpected pass
 verification/proofs/idris2|Diagnostics/Provenance.idr|gated| design model for ADR 0012 (Proposed): text labelled Channel cannot reach the fix slot or the execution path; T1-T5; Checked provenance for format-checked lock values; opaque Rendered output; checked 2026-11-17 with idris2 0.8.0 (Chez 10.4.1)
 verification/proofs/idris2|Diagnostics/ProvenanceClient.idr|gated| negative results for the same model: nine failing blocks that must stay rejected (8: relabel via render, 9: Checked without the check)
+verification/proofs/idris2|Diagnostics/UnifyRoles.idr|gated| design model for the upstream roles proposal (docs/upstream/unify-roles.adoc, owner D2): T1-T2 a tag flipped on every swap keeps given and expected; T3 position is wrong after one swap; T4 no reader of the untagged pair recovers the given term; checked 2026-11-30 with idris2 0.8.0 (Chez 10.4.1); unflipped-swap mutant rejected
 .machine_readable/coaptation/core|Coaptation.idr|gated| coaptation Must/Trust gate: hardGateSound, hardGateComplete, mustCannotGap, trustCannotGap
 verification/proofs/idris2|ABI/Layout.idr|quarantine| Undefined name NonZero (needs Data.Nat); then a genuine unification failure (S ?x vs f .fieldAlignment)
 verification/proofs/idris2|ABI/Platform.idr|quarantine| Undefined name LTE (needs Data.Nat); then Undefined name lteRefl

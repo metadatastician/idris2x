@@ -82,6 +82,7 @@ tests/
 ?sonar-project.properties  # only where the repo is analysed by SonarCloud
 ?benches/                  # Cargo-conventional at package root
 ?examples/                 # Cargo-conventional at package root
+?lab/                      # experiments outside the shipped tree and outside the src/ totality gate: the compiler-diagnostics lab (owner ruling 2026-11-30, D1/D8 in docs/dx/compiler-errors/DESIGN.adoc)
 ?features/                 # optional feature packs
 ?verification/             # proofs; only where formal-proofs is declared
 ?CONTRIBUTING.md           # accepted at root OR .github/; .github/ is the canonical estate location

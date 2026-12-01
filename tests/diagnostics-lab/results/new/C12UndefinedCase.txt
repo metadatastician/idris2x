@@ -1,0 +1,13 @@
+error[IDR-N0001]: undefined name
+  --> C12UndefinedCase.idr:8:11
+     |
+   8 | size xs = Length xs
+     |           ^^^^^^
+
+  Nothing called `Length` is defined here.
+
+  why: Idris looked in this module and everything it imports, and found no definition with this exact name (names are case-sensitive).
+
+  try:   did you mean `length`?
+
+  explain: https://github.com/metadatastician/idris2x/blob/main/docs/dx/compiler-errors/explain/IDR-N0001.adoc

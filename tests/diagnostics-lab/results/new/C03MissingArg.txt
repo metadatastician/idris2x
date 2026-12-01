@@ -1,0 +1,16 @@
+error[IDR-T0001]: type mismatch
+  --> C03MissingArg.idr:12:9
+      |
+   12 | three = add 1
+      |         ^^^^^
+
+  This expression does not have the type this place needs.
+
+    expected: Nat
+       given: Nat -> Nat
+
+  why: This is a function that still needs more arguments; only after them would it give the expected type.
+
+  try:   supply the missing argument(s); the function still expects a value before it returns the needed type
+
+  explain: https://github.com/metadatastician/idris2x/blob/main/docs/dx/compiler-errors/explain/IDR-T0001.adoc

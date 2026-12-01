@@ -1,0 +1,129 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+= Results: stock Idris 2 messages against the lab renderer
+:toc:
+
+Run on 2026-11-30.
+
+* Compiler: Idris 2 0.8.0, built from tag `v0.8.0` (commit `15a3e4e7`) on Chez Scheme 10.4.1. The Chez tarball's
+  sha256 is `2e74952d...ef308`, matching ADR 0004. Its API package was installed with `make install-with-src-api`.
+* Rubric: `RUBRIC.adoc`, version 1, committed before any output was recorded.
+* Scorer: the agent that wrote the renderer. This is one rater, and that bias is unmeasured (decision D6).
+* Outputs: `tests/diagnostics-lab/results/`, byte for byte.
+
+== Counts
+
+Each criterion is scored 0 or 1 per message; the denominator is 12 messages per tool. The criteria are not
+summed.
+
+[cols="1,3,1,1",options="header"]
+|===
+| ID | Criterion | Stock `idris2 --check` | Lab `idris2-diag`
+| R1 | Location is where the fault is | 11 of 12 | 11 of 12
+| R2 | Roles of the two types (or what was looked up) | 2 of 12 | 10 of 12
+| R3 | Focus on the part that differs | 11 of 12 | 12 of 12
+| R4 | Plain-language why | 0 of 12 | 12 of 12
+| R5 | Actionable fix matching the intended fix | 2 of 12 | 12 of 12
+| R6 | Nothing misleading | 12 of 12 | 12 of 12
+| R7 | Stable code or explanation link | 0 of 12 | 12 of 12
+| R8 | Machine-readable form with the same facts | 0 of 12 | 12 of 12
+|===
+
+== Read these counts with their limits
+
+* *R5 is not a measure of generalisation.* The suggestion rules were written after the stock output had been seen,
+  by an author who knew every program in the corpus. 12 of 12 shows that the rules cover the cases they were written
+  for, and nothing more. A held-out corpus, written or mined by someone else before the rules are frozen, is the
+  experiment that would measure generalisation. It is proposed (D4) and has not been run.
+* *R6 is a judgement by the author of the renderer.* Several suggestions are conditional and marked "maybe"
+  (C04, C06, C09, C10). They were scored as not misleading because each says when it applies. A novice reader
+  might not see the condition; that is what D5 would test.
+* *No claim about people is made.* These scores rate message text against a rubric. Whether anyone fixes an error
+  faster is a separate experiment (D5).
+* *The "focus" path was never exercised.* No program in the corpus produced a nested mismatch, so `focus` is
+  `null` in all 12 records. The code path that orients the innermost pair is untested here.
+* *Regressions against stock, not counted by the rubric:*
+** the lab drops the "While processing right hand side of `count`" context line;
+** it shows one source line where the stock compiler shows up to five;
+** for C01 it hides the two other meanings of `length`, which the stock text lists. It says it hides them, and
+   `original` keeps them.
+* *The explanation links point at `main`*, where the pages do not exist until this pull request merges. R7 was
+  scored on the stable code and the page in this branch.
+
+== Per message
+
+`S` is stock and `N` is new. The reasons are short; the outputs themselves are in `tests/diagnostics-lab/results/`.
+
+[cols="1,2,5",options="header"]
+|===
+| Program | Scores S / N (R1..R8) | Reasons
+| C01 Nat for Integer
+| S 1 0 0 0 0 1 0 0 / N 1 1 1 1 1 1 1 1
+| The stock text lists three meanings of `length`, each with a snippet (44 lines). The roles are unstated and the two
+  irrelevant meanings bury the real mismatch (R3 0). The lab picks the meaning whose failure spans the widest source
+  (`Prelude.Types.List.length`), labels `expected: Integer` / `given: Nat`, and suggests `cast`.
+| C02 `"J"` for Char
+| S 1 0 1 0 0 1 0 0 / N 1 1 1 1 1 1 1 1
+| Stock: "Can't find an implementation for FromString Char": true, but it names the mechanism. The lab names the
+  mistake (a string literal where a `Char` is needed) and suggests `'J'`. Its roles are exact by construction.
+| C03 missing argument
+| S 1 0 1 0 0 1 0 0 / N 1 1 1 1 1 1 1 1
+| Stock: "Mismatch between: Nat -> Nat and Nat", with no roles. The lab: `expected: Nat` / `given: Nat -> Nat`, and
+  why: "a function that still needs more arguments".
+| C04 Vect length
+| S 0 0 1 0 0 1 0 0 / N 0 0 1 1 1 1 1 1
+| Both point at `xs ++ ys`, but the intended fix is in the type signature (R1 0 for both). The error is a
+  `CantSolveEq`, which carries no roles, so the lab claims none (R2 0). The lab's first "maybe" names the intended
+  fix (the length is `n + m`).
+| C05 List for Vect
+| S 1 0 1 0 0 1 0 0 / N 1 1 1 1 1 1 1 1
+| The lab labels the roles and suggests `fromList`.
+| C06 arguments swapped
+| S 1 0 1 0 0 1 0 0 / N 1 1 1 1 1 1 1 1
+| Stock: "Can't find an implementation for Num String". The lab names a number literal where a `String` is needed,
+  and its first "maybe" is to swap the arguments (the intended fix).
+| C07 String for IO
+| S 1 0 1 0 0 1 0 0 / N 1 1 1 1 1 1 1 1
+| Stock: "Can't find an implementation for FromString (IO ())". The lab suggests `putStrLn`. Its wording "cannot be
+  a `IO ()`" is ungrammatical, but not false.
+| C08 Maybe used as value
+| S 1 0 1 0 0 1 0 0 / N 1 1 1 1 1 1 1 1
+| The lab labels the roles and suggests handling `Nothing`.
+| C09 `n + 0 = n` by Refl
+| S 1 0 1 0 0 1 0 0 / N 1 0 1 1 1 1 1 1
+| `CantSolveEq`, so no roles are claimed (R2 0). The lab explains that `+` recurses on its first argument and names
+  `plusZeroRightNeutral`.
+| C10 pair swapped
+| S 1 0 1 0 0 1 0 0 / N 1 1 1 1 1 1 1 1
+| The same class as C06; the lab's "maybe" is to swap the parts of the pair.
+| C11 `doubel`
+| S 1 1 1 0 1 1 0 0 / N 1 1 1 1 1 1 1 1
+| Stock already has "Did you mean: double?" (from Idris 2 #1230). The lab keeps it and adds why and a code.
+| C12 `Length`
+| S 1 1 1 0 1 1 0 0 / N 1 1 1 1 1 1 1 1
+| The same as C11; stock suggests `length`.
+|===
+
+== Other evidence from this run
+
+* `tests/diagnostics-lab/test.sh` passed 38 checks and failed 0:
+** the golden outputs;
+** 3 explanation pages, each with its broken example failing with its code and its fixed example checking;
+** roles for 7 programs (6 claimed and right, 1 not claimed);
+** JSON shape and member order for 12 records;
+** the stock text kept in `original` for 12 records.
+* *Mutation check of the roles test.* A copy of the mapper was built with `expected` and `given` swapped. The roles
+  test then failed 4 of the 4 mismatch-based role claims. The test can catch the failure it exists for.
+* `tests/diagnostics-lab/check-contract.sh` (Nickel 1.18.0, built from crates.io): 12 of 12 records were accepted
+  and 7 of 7 corrupted records were rejected. The first run of the negatives found a bug in the contract: a 0-based
+  line was accepted. That bug is fixed.
+* *Assumption A1 held* wherever it was tested. In C01, C03, C05 and C08, the outermost `WhenUnifying` carried
+  (given, expected) in that order. This is 4 programs, not a proof.
+
+== Departure from the rubric's sources, found after it was fixed
+
+The prior-art survey finished after the rubric was committed. Marceau et al. (2011) advise that messages "should not
+propose solutions" and warn that "expected/found" wording blames the use site, so they would score R2 and R5
+differently. The rubric is not changed. Version 1 stands as committed, and this note records the conflict. The
+Becker et al. 2019 guidelines cited in the rubric's "Origin" column were read only as a paraphrase
+(`SURVEY.adoc`).

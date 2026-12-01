@@ -1,0 +1,279 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+= Design: structured diagnostics for Idris 2, proven in a lab, offered upstream
+:toc:
+
+Status: *lab prototype*. Paths such as `Idris/Error.idr` are in the Idris 2 compiler at tag `v0.8.0`,
+relative to its `src` directory; they are not paths in this repository. Nothing here is in Idris 2, and nothing has been offered upstream. The owner decides each
+upstream offer (`decisions` below). Date: 2026-11-30.
+
+== Aim and shape
+
+The aim: make Idris 2's errors and support the best of any language, in a way upstream wants to take.
+
+The shape was ruled by the owner on 2026-11-30: upstream first, with idris2x as the lab. Each change is shown here
+with a corpus, tests and measured output, then offered to idris-lang/Idris2 as a pull request that fits its
+architecture.
+
+idris2x does not fork, patch or rebuild Idris 2 (its IS-NOT). The lab therefore builds against the *unmodified*
+compiler, used as a library through the `idris2` API package. It reads the same `Error` values the stock printer
+reads.
+
+== The seam
+
+Today the compiler flattens a structured `Error` to prose in one function (`perrorRaw`, `Idris/Error.idr`). Every
+consumer then gets prose: the REPL, the IDE protocol and idris2-lsp (`SURVEY.adoc`). The seam proposed here sits at
+that function:
+
+----
+ Error (Core.Core)  --toDiagnostic-->  Diagnostic (pure record)  --renderText-->  terminal
+   unchanged                            new, no compiler deps      --renderJSON-->  editors, idris2-lsp, CI
+                                                                    --(IDE mode)--> :error with a span
+----
+
+* `lab/diagnostics/Diagnostic.idr` holds the record and both renderers. It imports nothing from the compiler, so
+  idris2-lsp, PanLL or typell can depend on it alone. Its fields:
+** `code`, a stable name;
+** `title`;
+** `span`, 1-based;
+** `headline`;
+** `why`, one plain sentence;
+** `sides`, the two whole types;
+** `focus`, the innermost parts that differ;
+** `suggestions`, each marked `Confident` or `Possible`;
+** `explain`, a link to the explanation page;
+** `original`, the stock text, verbatim.
+* `lab/diagnostics/FromError.idr` maps `Error` to a `Diagnostic`. A class it does not yet structure gets the
+  code `IDR-X0000` and keeps the stock text: nothing is silently reworded (invariant I3, loud by default).
+* `lab/diagnostics/Main.idr` is the `idris2-diag FILE.idr` command, and `--json` gives one JSON object per line.
+  The member order is sorted (the JCS order), but it is not certified JCS, because numbers and escapes have not been
+  checked against RFC 8785.
+
+Upstream fit: in upstream, `emitError` (`Idris/REPL/Common.idr`) is the one place every error passes on its way
+out. A `--diagnostics=json` option there, and an `:error` reply in the IDE mode that carries the span and the JSON,
+would be enough for idris2-lsp to fill the LSP `code`, `codeDescription.href` and `data` fields it now leaves empty.
+
+== Roles: the one change that needs the compiler
+
+The two types in a mismatch carry no roles in Idris 2 (`SURVEY.adoc`). The lab works around this with two rules.
+
+* *A1.* The outermost `WhenUnifying` raised through `checkExp` is (given, expected). This is checked against ground
+  truth for 7 corpus programs (`tests/diagnostics-lab/corpus/roles.tsv`); it is not proven.
+* *Inner pair.* The innermost pair is oriented by occurrence inside the outer pair. If that is ambiguous, the renderer
+  prints "one side / other side" and claims no roles.
+
+A wrong "expected"/"given" label is worse than none (rubric R6), so the lasting fix belongs upstream. Make roles part
+of the error's *type*: add a field `Roles = GivenFirst | ExpectedFirst | RolesUnknown` to `CantConvert` and
+`WhenUnifying`, set where each is thrown, and flipped by `convertErrorS`. That is the "constraint provenance" Elm
+added at no measurable cost. An unknown role is then a value the printer must handle, not a silent guess.
+
+This matches the estate through-line (equivalence as identity, provenance as type, ADR 0012). It is the change most
+worth a proof: a small Idris 2 model showing that every path that flips the pair also flips the role tag. The model
+uses the same technique as `verification/proofs/idris2/Diagnostics/Provenance.idr`, and the rule is Idris 2 for
+engineering properties (PROOF-POLICY). It is written: `verification/proofs/idris2/Diagnostics/UnifyRoles.idr` (T1 to T4, checked 2026-11-30; see
+`docs/upstream/unify-roles.adoc`).
+
+== Codes are names
+
+Following Lean 4 and Agda, not rustc: the code is a name with a version. The lab uses `IDR-T0001` (type mismatch),
+`IDR-L0001` (literal at the wrong type), `IDR-N0001` (undefined name) and `IDR-X0000` (not yet structured) only because the explanation pages need file names.
+The proposal for upstream is names such as `idris.typeMismatch`, each with a `since` version and an optional `removed`
+version, append-only, like `src/errors/errors.toml` here.
+
+Each explanation page carries a broken example, which must fail with its code, and a fixed example, which must
+compile. `tests/diagnostics-lab/test.sh` checks both, as Lean 4 does.
+
+== Suggestions
+
+Suggestions are rules keyed on the two types: the whole pair and the part that differs.
+
+* Every suggestion is marked `Confident` or `Possible`, after rustc's applicability.
+* A mismatch that no rule matches gets no suggestion, because Marceau et al. warn against prompting wrong edits.
+* Nothing is applied automatically.
+
+The rules are a table in `FromError.idr` for now. Upstream, they could be data, each with its own broken and fixed
+test, which lets teachers add rules without touching the elaborator.
+
+== What is deliberately out of scope for the first prototype
+
+These are not done, and nothing here claims they are:
+
+* the source snippet with underlines (Elm and rustc). The span is there, so it is a renderer change only;
+* colour;
+* IDE-mode wiring;
+* idris2-lsp wiring;
+* hole and goal display;
+* error-tolerant or counter-factual unification (Eremondi et al. 2019);
+* blame localisation (Seidel et al. 2017);
+* any experiment with people.
+
+== Fit with the estate's grammars: deed, k9 and the contractiles
+
+Read on 2026-11-30:
+
+* this repository's `.machine_readable/contractiles/<verb>/` files (`<verb>.ncl` runners and `<verb>.k9.ncl`
+  declarations);
+* `metadatastician/standards` (shallow clone, read only): `1-formats/contractiles/CANONICAL-TEMPLATES.adoc`,
+  `1-formats/k9/` and `3-practice/PROOF-POLICY.adoc`.
+
+=== What already exists here, and is built on
+
+* `src/errors/errors.toml` is the launcher's typed error table: append-only exit codes, with generated runbooks and
+  issue forms (ADR 0009).
+* `docs/dx/` is the launcher's DX design: principles, the catalogue, journeys and adoption.
+* ADR 0012 types diagnostic text by its provenance, with an Idris 2 model in
+  `verification/proofs/idris2/Diagnostics/Provenance.idr`.
+
+The DX plan `docs/dx/PLAN-2026-11.adoc` (WP10, merged in #21 on 2026-11-30) covers idris2x's *own* output, and this
+work does not overlap it. There is one join. WP10 item 2 makes `idris2x explain` forgiving and offline, and the same
+command could serve the compiler's `IDR-` explanation pages from the capsule, offline. That would be a data addition,
+not launcher code. It is proposed here, not done.
+
+The compiler work reuses all three ideas. Codes are data and append-only. The explanation pages play the part of the
+runbooks. Roles are provenance, the same idea ADR 0012 applies to channel text. This design is a sibling of the
+launcher's catalogue: its codes are a separate namespace (`IDR-`), never mixed into `errors.toml`, because the
+launcher's codes are exit statuses of idris2x and these are compiler diagnostics.
+
+=== The four questions
+
+Can a diagnostic be a machine-readable record in the estate's grammars, checked by a k9 contract?::
+*Yes, cleanly.* `lab/diagnostics/diagnostic.ncl` states the `Diagnostic` record as a Nickel contract. It is pure
+validation with no side effects, so it sits in the k9 *Yard* tier. Besides shape, it checks:
++
+* the registered code;
+* that a span is 1-based and does not run backwards;
+* that sides claiming roles carry both roles;
+* that the explanation link is the page for the diagnostic's own code.
++
+The JSON form is I-JSON with members in sorted order, so it also fits the estate's JSON route. The deed grammar is
+the wrong home: a deed describes a repository, not a stream of events. The code *registry* (names, since and removed
+versions, explanation paths) belongs in a TOML data file like `errors.toml`. That file is not written yet: the lab's
+three codes are listed in `diagnostic.ncl` and in `FromError.idr`, which is a duplication to remove.
+
+Do Bust documents map onto compiler failure classes and their explanations?::
+*Partly, with a conflict.* This repository's `bust/bust.ncl` declares failure modes, each with an
+`injection_probe` (a command that causes the failure) and a `recovery_probe` (a command that shows recovery). That is
+exactly the shape of an explanation page: the broken example must fail with its code, and the fixed example must
+check. `tests/diagnostics-lab/test.sh` already runs that pair. Two things block a clean mapping:
++
+* The `class` enum is closed to runtime failures (`'network`, `'disk_full`, `'oom` and so on). It has no place for a
+  diagnostic class.
+* Canon gives Bust a different meaning. In `CANONICAL-TEMPLATES.adoc`, Bust is the hard-stop surface ("this is
+  broken / expired / must-not-run").
+
+Does Dust map onto deprecations and migration help across Idris 2 versions?::
+*Yes for the registry; partly for users.* Canon Dust is "the rollback and deprecation surface". It fits two things:
++
+* a diagnostic code's own life (`since`, `removed`, the replacement name);
+* the compiler's existing `Deprecated` warning (`%deprecate`): a record of what was retired in which Idris 2 version
+  and what replaces it, rendered as migration help.
++
+This repository's `dust/dust.ncl` reads Dust as exnovation, the removal of the repository's own obsolete files. Users'
+migration across compiler versions is outside both readings. It would need a new declaration kind, not a new use of
+the existing one.
+
+Should Must, Trust and Adjust set the error-UX invariants?::
+*Must and Trust: yes. Adjust: yes, once its meaning is settled.* Proposed declarations, not added in this pull
+request (adding contract entries is the owner's call):
++
+* *Must* (hard gate):
+** every `--json` line satisfies `diagnostic.ncl`;
+** every registered code has an explanation page whose broken and fixed examples pass;
+** no "expected"/"given" label is printed without a known role (once upstream records roles).
+* *Trust:* suggestions are data. They are never run, never fetched, and carry no channel text (ADR 0012's
+  non-interference, extended to compiler hints).
+* *Adjust*, read as accessibility (this repository's `adjust.ncl`: "accessibility compliance (WCAG 2.1 AA
+  baseline)"):
+** no meaning carried by colour alone;
+** the full text under `NO_COLOR`;
+** a linear text order a screen reader can follow;
+** plain-language "why" sentences.
++
+The text renderer already meets the first three by construction, since it emits no colour at all. That has not been
+tested with a screen reader.
+
+=== Gaps in standards itself (canon proposals for the owner, not edits)
+
+G1. The contractile verbs mean different things in three places:
++
+* the estate CLAUDE.md: Adjust is accessibility, Dust is exnovation drift, Bust is failure and breakage;
+* `standards/1-formats/contractiles/CANONICAL-TEMPLATES.adoc`: Adjust is drift tolerance, Dust is rollback and
+  deprecation, Bust is hard stop and must-not-run;
+* this repository: `adjust/adjust.ncl` says accessibility, but `adjust/adjust.k9.ncl` says "Drift-tolerance +
+  corrective-action runner"; `bust/bust.ncl` is failure drills; `dust/dust.ncl` is exnovation.
++
+One canonical table of verb meanings is needed before any repository can map anything onto them reliably.
+G2. Bust's `class` enum is closed to runtime faults. A *diagnostic-class* failure mode, with a broken-input probe and
+  a fixed-input probe, has no place in it.
+G3. There is no estate schema for *user-facing diagnostics*: code, span, roles, suggestion confidence and explanation
+  link. `errors.toml` (here), typell's `TypeError {span, hint}` and this `Diagnostic` are three local answers to one
+  question.
+G4. `standards` still carries `.a2ml` files (`1-formats/contractiles/trust/Trustfile.a2ml`,
+  `intend/Intentfile.a2ml`, `3-practice/accessibility/STANDARD.a2ml`), although A2ML is retired (D312/D313). This is
+  drift for the owner to rule on; it is not touched here.
+G5. The accessibility standard has an "error-prevention" section (`STANDARD.a2ml`, line 130) that is written for web
+  pages, not for terminal or editor diagnostics. A short terminal and editor profile would let Adjust gate compiler
+  output.
+
+== Decisions for the owner
+
+Each has a recommended option first. The most elegant and correct long-term option is labelled *[elegant]*. Where the
+recommendation differs, the reason is given.
+
+*Ruled by the owner on 2026-11-30 (selector, relayed by the decision desk):* D1 and D8 together: keep the lab in
+idris2x but outside `src/`, at `lab/diagnostics/`, so the totality gate's scan of `src/` stays exception-free; the
+escape-hatch allowlist is not touched; a separate repository stays possible later. D2: the first upstream proposal is
+roles in the error type, backed by an Idris 2 proof; its draft is `../../upstream/unify-roles.adoc`, with the proof `verification/proofs/idris2/Diagnostics/UnifyRoles.idr`, and nobody contacts
+idris-lang until the owner approves the text. D3 to D7 are still open; their recommended options are this lab's
+*provisional* defaults.
+
+D1. Where this work lives::
+. *Recommended [elegant]:* a new estate repository, for example `idris2-diagnostics`, holding the lab, the corpus and
+  the explanation pages. Compiler error design is not toolchain provision, and idris2x's IS names neither. idris2x
+  would ship its renderer in capsules later.
+. Alternative: keep it in idris2x and move it once it grows. *Chosen* (with D8), at `lab/diagnostics/`.
++
+Out of the box: put nothing in the estate at all, and do the work directly as an upstream branch in a personal fork
+of Idris 2. That is quickest for upstream review, but loses the estate's corpus and receipts.
+D2. The first upstream offer::
+. *Recommended [elegant]:* roles in the error type (above). It is small, invisible to users on its own, and every
+  later improvement needs it.
+. Alternative: `--diagnostics=json` first. Editors see the value at once, but its roles stay guesses until D2.1 lands.
+D3. Codes: names (`idris.typeMismatch`, Lean-style) *[elegant, recommended]*, or numbers (`E0308`, rustc-style).
+D4. Corpus: mine real failing programs, with consent and attribution, from Idris 2 issues and the community
+  *(recommended)*, or keep the authored corpus and grow it by hand.
+D5. Evaluation with people: a small study coded with Marceau et al.'s edit rubric (DEL/UNR/DIFF/PART/FIX). It is
+  *recommended* before any claim that the new messages help people. The alternative is message-text rubrics only,
+  which can never support that claim.
+D6. A second rater for the rubric scores: a person *(recommended)*, or none (scores stay single-rater, marked so).
+D7. Suggestions: every suggestion is marked confident or possible, and none is given when no rule matches. This is a
+  middle course between Marceau et al. (no fixes) and Elm, Rust and Barik 2018 (resolutions) *(recommended,
+  provisional)*. The alternative is to drop suggestions for novices.
+D8. The totality gate: move the lab out of `src/` *(chosen)*, or allowlist the eight functions that reach the
+  non-total compiler library.
+
+== Beyond this repository (for the owner's tracking list)
+
+* *idris-lang/Idris2* (upstream, owner's decision before any contact):
+** roles in `CantConvert` and `WhenUnifying`;
+** a `Diagnostic` record and JSON renderer at `emitError`;
+** `:error` with a span in the IDE protocol;
+** named error codes with tested explanations.
+* *idris-community/idris2-lsp:* fill LSP `code`, `codeDescription.href` and `data` from the structured form.
+* *hyperpolymath/nextgen-language-evangeliser:* an Idris 2 cartridge of false friends (from Haskell, Agda and Lean),
+  linked from the explanation pages.
+* *hyperpolymath/typell:* align its `TypeError {span, hint}` schema with `Diagnostic`, so one renderer serves both.
+* *hyperpolymath/panll:* the Editor Bridge as a consumer of the JSON form.
+* *hyperpolymath/proof-burrower:* an `.idr` indexer, so a proof-equality mismatch can name an existing lemma.
+* *hyperpolymath/echidna:* hole and tactic suggestions as a future source of "next step" hints for proof errors.
+* *catachresis-colloquium/tentacles-agentic-syllabus:* the "seven tentacles" are not named in the repository; the
+  owner should confirm what it is to hold.
+* *hyperpolymath/ijson-jcs* (owner ruling D9(a), 2026-11-30; the desk runs it as a separate thread): check each JSON
+  file with one serializer process, not one per JSON Lines record. Its copy here, `scripts/check-ijson-jcs.sh`, is
+  downstream and is not patched in this repository.
+* *metadatastician/standards*, canon proposal (owner ruling D9(b); a proposal, not an edit): a benchmark measures its
+  workload on a *fixed input*, never on the live repository. A workload whose input is the repository's own files
+  grows with every pull request's data, so a regression gate on it fails changes that touch no code. idris2x's
+  `ijson_jcs` workload now runs on a generated fixture (`benches/template_bench.sh`). Its `escape_hatches` workload
+  still scans the live `src/`, `verification/` and `.machine_readable/coaptation/`, the same class of problem, and is
+  left for the canon ruling.

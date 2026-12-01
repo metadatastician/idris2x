@@ -1,0 +1,15 @@
+1/1: Building C03MissingArg (C03MissingArg.idr)
+Error: While processing right hand side of three. When unifying:
+    Nat -> Nat
+and:
+    Nat
+Mismatch between: Nat -> Nat and Nat.
+
+C03MissingArg:12:9--12:14
+ 08 | add x y = x + y
+ 09 | 
+ 10 | total
+ 11 | three : Nat
+ 12 | three = add 1
+              ^^^^^
+

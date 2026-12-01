@@ -1,0 +1,17 @@
+error[IDR-L0001]: literal at the wrong type
+  --> C10TupleOrder.idr:8:19
+     |
+   8 | swapped = ("one", 1)
+     |                   ^
+
+  A number literal is used where a value of type `String` is needed.
+
+    expected: String
+       given: a number literal
+
+  why: A number literal can stand for any type that has a `Num` implementation; `String` has none, so the literal cannot be a `String`.
+
+  maybe: if arguments or the parts of a pair are in the wrong order, swap them
+  maybe: if you meant the digits as text, write them as a string, or convert with `show`
+
+  explain: https://github.com/metadatastician/idris2x/blob/main/docs/dx/compiler-errors/explain/IDR-L0001.adoc

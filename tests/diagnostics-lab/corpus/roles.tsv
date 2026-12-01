@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MPL-2.0
+# SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell
+# Ground truth for assumption A1, written 2026-11-30 before any output was recorded.
+# Columns: program, a word only the EXPECTED type contains, a word only the GIVEN type contains.
+# Programs whose error is not a plain mismatch of two whole types are left out on purpose:
+# C06 and C10 (literals at the wrong type become interface searches), C09 (Refl's type has
+# no fixed given side), C11 and C12 (undefined names).
+C01NatInteger	Integer	Nat
+C02StringChar	Char	String
+C03MissingArg	Nat	->
+C04VectLength	Vect n a	+
+C05ListVect	Vect	List
+C07ReturnIO	IO	String
+C08MaybeUnwrap	Nat	Maybe
