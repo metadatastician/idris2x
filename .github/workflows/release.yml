@@ -21,7 +21,7 @@ permissions:
   contents: read
 jobs:
   version:
-    name: Tag matches Cargo.toml
+    name: Tag matches Cargo.toml, built-in channel is set
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -38,6 +38,10 @@ jobs:
           set -euo pipefail
           v=$(awk -F'"' '/^version[ \t]*=/ { print $2; exit }' Cargo.toml)
           if [ "v$v" != "$TAG" ]; then echo "::error::tag $TAG does not match version '$v' in Cargo.toml"; exit 1; fi
+      # The launchers build src/definitions/release-channel in. Empty, they would have no built-in channel, and a wrong
+      # address or key would make them refuse the channel this release publishes. sign-channel.sh checks it again.
+      - name: Check the built-in channel before any launcher is built
+        run: bash scripts/check-release-channel.sh
   launcher:
     name: Launcher (${{ matrix.triple }})
     needs: [version]

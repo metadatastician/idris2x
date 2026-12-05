@@ -24,26 +24,37 @@ toc::[]
 == Steps
 
 . *Bump the channel version.* Edit `src/definitions/channel-version`: one integer, greater than the `channel_version` in the
-  previous release's `v1.json`. The first release holds `1`. Merge that change to `main` by pull request.
+  previous release's `v1.json`. The first release holds `1`. Before the first release, also set the built-in channel:
+  `src/definitions/release-channel` holds one line, the address
+  `https://github.com/metadatastician/idris2x/releases/latest/download/v1.json`, one space, and the second line of your
+  root `.pub` file (it starts with `RW`). The launchers build that line in, so a project needs no `[channel]` table in
+  `idris2x.toml`. A new key reaches users only in a new launcher release. Merge the change to `main` by pull request.
 . *Tag and push.* Tag the merge commit `vX.Y.Z` and push the tag. This is the only trigger; nothing else starts a release.
 . *Wait for the Release workflow.* Its jobs are `version`, `launcher` (four targets), `factory` (four capsules) and
-  `assemble`. `version` fails first unless the tag is `v` followed by the `version` in `Cargo.toml`. `assemble` fails
-  if the channel version did not rise, and when it succeeds it leaves a *draft* release with every asset except the
-  signature. It never publishes. If a job fails for a transient reason, such as a network error, re-run it. Otherwise
-  fix the cause on `main`, delete the draft release if one was made, delete the tag, and tag the fixed commit.
+  `assemble`. `version` fails first unless the tag is `v` followed by the `version` in `Cargo.toml`, and unless
+  `scripts/check-release-channel.sh` passes: `src/definitions/release-channel` must hold that address and a signify
+  public key. `assemble` fails if the channel version did not rise, and when it succeeds it leaves a *draft* release
+  with every asset except the signature. It never publishes. If a job fails for a transient reason, such as a network
+  error, re-run it. Otherwise fix the cause on `main`, delete the draft release if one was made, delete the tag, and
+  tag the fixed commit.
 . *Sign offline.* On your own machine, in a checkout, with `gh` logged in, `jq`, `signify` (or `signify-openbsd`) and
   `sha256sum` or `shasum` installed:
 +
 ----
-scripts/sign-channel.sh --key /path/to/root.sec --pub /path/to/root.pub vX.Y.Z
+git fetch origin tag vX.Y.Z
+scripts/sign-channel.sh --key /path/to/root.sec vX.Y.Z
 ----
 +
-The script downloads the draft and refuses, with a specific message and a non-zero exit, unless all of these hold:
+The script first reads `src/definitions/release-channel` at the tag with git, which is why the tag must be in your
+checkout, and refuses if it is empty or malformed. It downloads the draft and refuses, with a specific message and a
+non-zero exit, unless all of these hold:
 the release is still a draft; `SHA256SUMS` matches every asset; every capsule digest and size in `v1.json` matches the
 file; `v1.json` lists all four tier 1 targets and expires in the future; `gh attestation verify --deny-self-hosted-runners`
 passes for every capsule, launcher tarball and `v1.json`; and the draft holds no unexpected asset. Then it prints a summary
-and asks you to type `sign`. Only then does it run `signify -S`. The key path is the argument you give; the script reads
-no default and no environment variable, and copies the key nowhere.
+and asks you to type `sign`. Only then does it run `signify -S`. It then checks the new signature with the public key
+at the tag and deletes the signature if it does not verify, because every launcher of the release would refuse it.
+The key path is the argument you give; the script reads no default and no environment variable, and copies the key
+nowhere.
 . *Upload and publish.* The script prints two commands. It does not run them. Run them yourself:
 +
 ----

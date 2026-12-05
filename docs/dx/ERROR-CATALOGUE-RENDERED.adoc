@@ -562,9 +562,10 @@ table, and this idris2x has no built-in channel.
 
 Nothing was downloaded or changed.
 
-No idris2x release is signed yet, so no channel address or key is built in.
-Until then, a project names its channel and the channel's public key in
-idris2x.toml, where a change to either shows up in code review.
+This idris2x was built without a channel, as development builds are. Released
+builds have the release channel built in. A project can also name its channel
+and the channel's public key in idris2x.toml, where a change to either shows up
+in code review.
 
 Add a [channel] table to /home/ada/proofs/idris2x.toml with url = "<manifest
 address>" and key = "<signify public key>", as the channel's owner publishes
@@ -586,9 +587,10 @@ table, and this idris2x has no built-in channel.
 
 Nothing was downloaded or changed.
 
-No idris2x release is signed yet, so no channel address or key is built in.
-Until then, a project names its channel and the channel's public key in
-idris2x.toml, where a change to either shows up in code review.
+This idris2x was built without a channel, as development builds are. Released
+builds have the release channel built in. A project can also name its channel
+and the channel's public key in idris2x.toml, where a change to either shows up
+in code review.
 
 Add a [channel] table to /home/ada/proofs/idris2x.toml with url = "<manifest
 address>" and key = "<signify public key>", as the channel's owner publishes
@@ -604,7 +606,7 @@ https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-USAGE.adoc
 idris2x: error[E-USAGE]: /home/ada/proofs/idris2x.toml names no channel to pin from
     looked-in: /home/ada/proofs/idris2x.toml
   state: Nothing was downloaded or changed.
-  why: No idris2x release is signed yet, so no channel address or key is built in. Until then, a project names its channel and the channel's public key in idris2x.toml, where a change to either shows up in code review.
+  why: This idris2x was built without a channel, as development builds are. Released builds have the release channel built in. A project can also name its channel and the channel's public key in idris2x.toml, where a change to either shows up in code review.
   fix: Add a [channel] table to /home/ada/proofs/idris2x.toml with url = "<manifest address>" and key = "<signify public key>", as the channel's owner publishes them. examples/idris2x.toml shows the form.
   see: idris2x explain E-USAGE
   see: https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-USAGE.adoc
@@ -616,7 +618,7 @@ idris2x: error[E-USAGE]: /home/ada/proofs/idris2x.toml names no channel to pin f
 idris2x: <ESC>[1;31merror[E-USAGE]<ESC>[0m: /home/ada/proofs/idris2x.toml names no channel to pin from
     looked-in: /home/ada/proofs/idris2x.toml
   <ESC>[1mstate<ESC>[0m: Nothing was downloaded or changed.
-  <ESC>[1mwhy<ESC>[0m: No idris2x release is signed yet, so no channel address or key is built in. Until then, a project names its channel and the channel's public key in idris2x.toml, where a change to either shows up in code review.
+  <ESC>[1mwhy<ESC>[0m: This idris2x was built without a channel, as development builds are. Released builds have the release channel built in. A project can also name its channel and the channel's public key in idris2x.toml, where a change to either shows up in code review.
   <ESC>[1mfix<ESC>[0m: Add a [channel] table to /home/ada/proofs/idris2x.toml with url = "<manifest address>" and key = "<signify public key>", as the channel's owner publishes them. examples/idris2x.toml shows the form.
   <ESC>[1msee<ESC>[0m: idris2x explain E-USAGE
   <ESC>[1msee<ESC>[0m: https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-USAGE.adoc
@@ -625,7 +627,7 @@ idris2x: <ESC>[1;31merror[E-USAGE]<ESC>[0m: /home/ada/proofs/idris2x.toml names 
 .--json (both styles)
 [source,text]
 ----
-{"schema":1,"tool":"idris2x","level":"error","id":"E-USAGE","case":"no-channel","exit":2,"title":"the command line was not understood","summary":"/home/ada/proofs/idris2x.toml names no channel to pin from","context":{"file":"/home/ada/proofs/idris2x.toml"},"state":"Nothing was downloaded or changed.","why":"No idris2x release is signed yet, so no channel address or key is built in. Until then, a project names its channel and the channel's public key in idris2x.toml, where a change to either shows up in code review.","fix":{"command":"","note":"Add a [channel] table to /home/ada/proofs/idris2x.toml with url = \"<manifest address>\" and key = \"<signify public key>\", as the channel's owner publishes them. examples/idris2x.toml shows the form.","auto":"none"},"explain":"idris2x explain E-USAGE","docs":"https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-USAGE.adoc"}
+{"schema":1,"tool":"idris2x","level":"error","id":"E-USAGE","case":"no-channel","exit":2,"title":"the command line was not understood","summary":"/home/ada/proofs/idris2x.toml names no channel to pin from","context":{"file":"/home/ada/proofs/idris2x.toml"},"state":"Nothing was downloaded or changed.","why":"This idris2x was built without a channel, as development builds are. Released builds have the release channel built in. A project can also name its channel and the channel's public key in idris2x.toml, where a change to either shows up in code review.","fix":{"command":"","note":"Add a [channel] table to /home/ada/proofs/idris2x.toml with url = \"<manifest address>\" and key = \"<signify public key>\", as the channel's owner publishes them. examples/idris2x.toml shows the form.","auto":"none"},"explain":"idris2x explain E-USAGE","docs":"https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-USAGE.adoc"}
 ----
 
 === E-USAGE, case `no-such-program`

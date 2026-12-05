@@ -1,3 +1,15 @@
 // SPDX-License-Identifier: CC-BY-SA-4.0
 // Copyright (c) Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
 = Definitions Unit
+
+Data the launcher, the scripts and the release workflow read. Each file has one owner of its meaning.
+
+`targets.toml`:: The support matrix: every target, its tier and its capsule build. The release, the factory and
+  `sign-channel.sh` take the tier 1 list from here.
+`channel-version`:: One integer, the `channel_version` of the next release's `v1.json`. It must rise with each release
+  (`docs/RELEASING.adoc`).
+`release-channel`:: The built-in channel. One line: the manifest address, one space, the channel's signify Ed25519
+  public key. `src/pin.rs` builds it into the launcher, and `pin` uses it when `idris2x.toml` has no `[channel]` table.
+  It is empty until the owner makes the root key, and an empty file builds a launcher with no built-in channel.
+  `scripts/check-release-channel.sh` refuses an empty or malformed file in the release workflow, and `sign-channel.sh`
+  checks the signature with the key at the tag. No environment variable can name another key.

@@ -158,6 +158,11 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
   both forms, and the next `idris2x pin` rewrites an indented lock canonically; the change shows as a one-time diff of
   the whole file. `tests/lock_jcs_test.sh` checks the bytes with `scripts/check-ijson-jcs.sh`, with two negative
   controls.
+* The built-in channel is the file `src/definitions/release-channel`: the manifest address and the root signify
+  public key on one line, built into the launcher. It stays empty until the owner makes the root key, so until then
+  `pin` needs a `[channel]` table in `idris2x.toml`. The release workflow refuses an empty or malformed file before it
+  builds anything (`scripts/check-release-channel.sh`). `sign-channel.sh` reads the file at the tag with git and
+  checks the new signature with that key, so its `--pub` option is gone. `tests/sign_channel_test.sh` has 27 cases.
 
 ==== Not yet
 

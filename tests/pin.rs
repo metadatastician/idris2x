@@ -724,10 +724,32 @@ fn idris2x_toml_is_read_strictly_and_a_lock_it_no_longer_matches_is_refused() {
         let j = failed(&c.t, &c.pin("0.8.0", &[]), "E-PIN-DRIFT", "bad-toml", 19);
         assert!(j.contains(&format!(r#""at":"{at}""#)), "{text:?}: {j}");
     }
+    // With no [channel] table, pin uses the built-in channel, or refuses when this build has none. Offline, the built-in
+    // channel's manifest is missing from the test's empty cache, and pin says so only once the built-in key has parsed.
+    let builtin = include_str!("../src/definitions/release-channel");
+    let none = || match builtin.trim() {
+        "" => failed(&c.t, &c.pin("0.8.0", &[]), "E-USAGE", "no-channel", 2),
+        line => {
+            let (url, key) = line
+                .split_once(' ')
+                .expect("release-channel is one line: URL, a space, the key");
+            assert!(
+                builtin.lines().count() == 1 && url.starts_with("https://") && !key.contains(' '),
+                "{builtin:?}"
+            );
+            failed(
+                &c.t,
+                &c.pin("0.8.0", &[("IDRIS2X_OFFLINE", "1")]),
+                "E-OFFLINE",
+                "no-manifest",
+                20,
+            )
+        }
+    };
     fs::write(c.t.p("idris2x.toml"), "[toolchain]\nidris2 = \"0.8.0\"\n").unwrap();
-    failed(&c.t, &c.pin("0.8.0", &[]), "E-USAGE", "no-channel", 2);
+    none();
     fs::remove_file(c.t.p("idris2x.toml")).unwrap();
-    failed(&c.t, &c.pin("0.8.0", &[]), "E-USAGE", "no-channel", 2);
+    none();
     failed(
         &c.t,
         &run(&c.t, &["pin"], &[]),

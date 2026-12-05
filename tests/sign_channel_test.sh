@@ -5,10 +5,11 @@
 #
 # Offline test of scripts/sign-channel.sh. A stub `gh` on PATH serves a fixture
 # draft release and fakes `gh attestation verify`; a throwaway signify key from
-# `signify-openbsd -G -n` signs. No network, no real key. Run: bash tests/sign_channel_test.sh
+# `signify-openbsd -G -n` signs. No network, no real key. The script runs from a
+# throwaway git checkout whose tag holds the throwaway public key as its built-in
+# channel (src/definitions/release-channel). Run: bash tests/sign_channel_test.sh
 set -euo pipefail
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-SIGN="$repo/scripts/sign-channel.sh"
 TAG=v0.1.0
 BASE="https://github.com/metadatastician/idris2x/releases/download/$TAG"
 
@@ -24,6 +25,20 @@ TIER1=$(awk '/^\[\[target\]\]/{if(t!=""&&k==1)print t;t="";k=0} /^triple[ \t]*=/
 # Throwaway key, no passphrase.
 mkdir -p "$work/key"
 signify-openbsd -G -n -p "$work/key/t.pub" -s "$work/key/t.sec" -c 'throwaway test key' >/dev/null
+signify-openbsd -G -n -p "$work/key/o.pub" -s "$work/key/o.sec" -c 'another throwaway key' >/dev/null
+
+# A checkout of its own: the two scripts and the definitions they read, with the tag on a commit whose built-in channel
+# names the throwaway key. tagged LINE moves the tag to a commit whose release-channel holds LINE.
+co="$work/checkout"; SIGN="$co/scripts/sign-channel.sh"
+mkdir -p "$co/scripts" "$co/src/definitions"
+cp "$repo/scripts/sign-channel.sh" "$repo/scripts/check-release-channel.sh" "$co/scripts/"
+cp "$repo/src/definitions/targets.toml" "$co/src/definitions/"
+g() { git -C "$co" -c user.name=test -c user.email=test@example.invalid -c commit.gpgsign=false -c tag.gpgsign=false "$@" >/dev/null; }
+g init -q
+CHANNEL=https://github.com/metadatastician/idris2x/releases/latest/download/v1.json
+line() { printf '%s %s\n' "$CHANNEL" "$(sed -n 2p "$1")"; }
+tagged() { printf '%s' "$1" > "$co/src/definitions/release-channel"; g add -A; g commit -q --allow-empty -m "release-channel"; g tag -f "$TAG"; }
+tagged "$(line "$work/key/t.pub")"
 
 # Stub gh. It only serves $FIXTURE; any other call is a loud failure (exit 99).
 mkdir -p "$work/bin"
@@ -77,14 +92,14 @@ bad() { failn=$((failn + 1)); echo "FAIL - $1" >&2; printf '%s\n' "$out" | sed '
 expect_refusal() { # name, message-substring
   if [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -qF -- "$2" && [ ! -e "$work/o.$1/v1.json.sig" ]; then ok "$1 refuses: $2"; else bad "$1 should refuse with '$2' (rc=$rc)"; fi
 }
-go() { run sign --key "$work/key/t.sec" --pub "$work/key/t.pub" --out "$work/o.$1" "$TAG"; }
+go() { run sign --key "$work/key/t.sec" --out "$work/o.$1" "$TAG"; }
 
 # 1. happy path
 make_fixture happy; go happy
 if [ "$rc" -eq 0 ] && [ -s "$work/o.happy/v1.json.sig" ] \
    && signify-openbsd -V -p "$work/key/t.pub" -m "$work/o.happy/v1.json" -x "$work/o.happy/v1.json.sig" >/dev/null 2>&1 \
    && printf '%s' "$out" | grep -qF "gh release upload $TAG" && printf '%s' "$out" | grep -qF "gh release edit $TAG" \
-   && printf '%s' "$out" | grep -qF -- '--draft=false'; then ok 'happy path signs, the signature verifies, the publish commands are printed'; else bad "happy path (rc=$rc)"; fi
+   && printf '%s' "$out" | grep -qF -- '--draft=false' && printf '%s' "$out" | grep -qF "verifies with the key built into the launchers of $TAG"; then ok 'happy path signs, the signature verifies with the built-in key, the publish commands are printed'; else bad "happy path (rc=$rc)"; fi
 if ! grep -Eq '^release (upload|edit|create)' "$FIXTURE/gh.log"; then ok 'happy path never uploads, edits or publishes'; else bad 'script called a mutating gh command'; fi
 n=$(grep -c "^attestation verify" "$FIXTURE/gh.log")
 if [ "$n" -eq 9 ]; then ok "attested 4 capsules, 4 launchers and v1.json"; else out="attestation calls: $n"; bad "expected 9 attestation checks"; fi
@@ -135,9 +150,30 @@ make_fixture extra; echo x > "$FIXTURE/assets/stray.bin"; resum; go extra
 expect_refusal extra 'unexpected asset stray.bin'
 make_fixture nolauncher; rm "$FIXTURE/assets/idris2x-$TAG-$first.tar.gz"; resum; go nolauncher
 expect_refusal nolauncher "no launcher tarball idris2x-$TAG-$first.tar.gz"
-make_fixture wrongkey; signify-openbsd -G -n -p "$work/key/o.pub" -s "$work/key/o.sec" >/dev/null
-run sign --key "$work/key/t.sec" --pub "$work/key/o.pub" --out "$work/o.wrongkey" "$TAG"
-expect_refusal wrongkey 'does not verify with'
+make_fixture wrongkey; run sign --key "$work/key/o.sec" --out "$work/o.wrongkey" "$TAG"
+expect_refusal wrongkey "does not verify with the built-in key at $TAG"
+make_fixture otherkey; tagged "$(line "$work/key/o.pub")"; go otherkey
+expect_refusal otherkey "does not verify with the built-in key at $TAG"
+
+# 8. the built-in channel at the tag: missing, empty, or not fit for a release
+make_fixture nochannel; tagged ''; go nochannel
+expect_refusal nochannel 'so the launchers would have no built-in channel'
+make_fixture badurl; tagged "$(line "$work/key/t.pub" | sed 's,/latest/,/v0.1.0/,')"; go badurl
+expect_refusal badurl "the built-in channel at tag $TAG is not fit for a release"
+make_fixture notag; g tag -d "$TAG"; go notag
+expect_refusal notag "cannot read src/definitions/release-channel at tag $TAG"
+if ! grep -q '^release download' "$work/fx.nochannel/gh.log" 2>/dev/null; then ok 'a release with no built-in channel is refused before anything is downloaded'; else out=$(cat "$work/fx.nochannel/gh.log"); bad 'nochannel downloaded the draft'; fi
+
+# 9. check-release-channel.sh on its own: forms the launcher would misread are refused, a good line passes
+chk() { rc=0; out=$(bash "$co/scripts/check-release-channel.sh" "$work/rc" 2>&1) || rc=$?; }
+k=$(sed -n 2p "$work/key/t.pub"); n=0
+for form in '%s  %s\n' '%s %.55s\n' '%s %s\n\n' ' %s %s\n' '%s\t%s\n'; do
+  # shellcheck disable=SC2059 # the format is the case under test
+  printf "$form" "$CHANNEL" "$k" > "$work/rc"; chk; [ "$rc" -ne 1 ] || n=$((n + 1))
+done
+if [ "$n" -eq 5 ]; then ok 'check-release-channel refuses two spaces, a short key, two lines, a leading space and a tab'; else bad "check-release-channel refused $n of 5 bad forms"; fi
+printf '%s %s' "$CHANNEL" "$k" > "$work/rc"; chk
+if [ "$rc" -eq 0 ]; then ok 'check-release-channel takes a good line with no final newline'; else bad 'check-release-channel refused a good line'; fi
 
 echo "sign_channel_test: $pass passed, $failn failed"
 [ "$failn" -eq 0 ]
