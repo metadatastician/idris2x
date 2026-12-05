@@ -105,8 +105,8 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 * `.github/workflows/creusot.yml` runs `scripts/check-creusot.sh` in CI, with Creusot installed at the pinned commit
   and the tool versions checked first. Its first run on GitHub passed (run 45988074983, about 17 minutes). It is
   not a required check.
-* Capsule factory CI (not run on GitHub yet): `.github/workflows/factory.yml` builds, proves and attests one capsule
-  per Tier 1 target, and `scripts/factory/` holds its scripts, among them `make-channel.sh`, which writes an unsigned
+* Capsule factory CI (not run on GitHub yet): `.github/workflows/factory.yml` builds and proves one capsule per
+  Tier 1 target, attests it on runs outside pull requests, and `scripts/factory/` holds its scripts, among them `make-channel.sh`, which writes an unsigned
   channel manifest from bundle records. `make-capsule.sh` signs only when given a key, and runs on macOS. The Linux
   x86_64 path was run by hand; the manylinux, macOS and attestation steps were not.
 * Release pipeline (not run yet): `release.yml` checks that the tag matches `Cargo.toml`, builds the launcher for
@@ -158,6 +158,11 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
   both forms, and the next `idris2x pin` rewrites an indented lock canonically; the change shows as a one-time diff of
   the whole file. `tests/lock_jcs_test.sh` checks the bytes with `scripts/check-ijson-jcs.sh`, with two negative
   controls.
+* The built-in channel is the file `src/definitions/release-channel`: the manifest address and the root signify
+  public key on one line, built into the launcher. It stays empty until the owner makes the root key, so until then
+  `pin` needs a `[channel]` table in `idris2x.toml`. The release workflow refuses an empty or malformed file before it
+  builds anything (`scripts/check-release-channel.sh`). `sign-channel.sh` reads the file at the tag with git and
+  checks the new signature with that key, so its `--pub` option is gone. `tests/sign_channel_test.sh` has 27 cases.
 
 ==== Not yet
 

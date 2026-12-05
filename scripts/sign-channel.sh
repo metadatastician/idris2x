@@ -7,16 +7,17 @@
 #
 # CI leaves a DRAFT release holding the capsules, the launcher tarballs, an
 # UNSIGNED v1.json and SHA256SUMS. This script downloads that draft, re-checks it
-# end to end, and only then signs v1.json with the root signify key. It never
+# end to end, and only then signs v1.json with the root signify key. The new
+# signature must verify with the public key the release's launchers have built in:
+# src/definitions/release-channel at the tag, read with git. It never
 # uploads, edits or publishes: it prints the two commands for the owner to run.
 #
-# usage: scripts/sign-channel.sh --key SECKEY [--pub PUBKEY] [--out DIR] TAG
+# usage: scripts/sign-channel.sh --key SECKEY [--out DIR] TAG
 #   --key PATH   the root signify secret key. Required. There is no default, it is
 #                never read from the environment and never copied anywhere.
-#   --pub PATH   optional public key; when given, the new signature is verified with it.
 #   --out DIR    keep the downloads here (must be absent or empty). Default: a new temp dir.
 #
-# Needs: gh, jq, signify-openbsd or signify, sha256sum or shasum. Runs on Linux and on
+# Needs: git, gh, jq, signify-openbsd or signify, sha256sum or shasum. Runs on Linux and on
 # macOS (bash 3.2, BSD tools): no GNU date -d, no mapfile, no associative arrays.
 # Exit: 0 signed; 1 a check refused; 2 usage or missing tool.
 set -euo pipefail
@@ -27,13 +28,12 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 TARGETS_TOML="$HERE/../src/definitions/targets.toml"
 
 die() { printf 'sign-channel: REFUSED: %s\n' "$*" >&2; exit 1; }
-usage() { printf 'sign-channel: %s\nusage: scripts/sign-channel.sh --key SECKEY [--pub PUBKEY] [--out DIR] TAG\n' "$*" >&2; exit 2; }
+usage() { printf 'sign-channel: %s\nusage: scripts/sign-channel.sh --key SECKEY [--out DIR] TAG\n' "$*" >&2; exit 2; }
 
-KEY='' PUB='' OUT='' TAG=''
+KEY='' OUT='' TAG=''
 while [ $# -gt 0 ]; do
   case "$1" in
     --key) [ $# -ge 2 ] || usage '--key needs a path'; KEY=$2; shift 2 ;;
-    --pub) [ $# -ge 2 ] || usage '--pub needs a path'; PUB=$2; shift 2 ;;
     --out) [ $# -ge 2 ] || usage '--out needs a path'; OUT=$2; shift 2 ;;
     -h|--help) usage 'help' ;;
     -*) usage "unknown option $1" ;;
@@ -45,7 +45,7 @@ done
 case "$TAG" in v[0-9]*) : ;; *) usage "tag '$TAG' does not look like vN.N.N" ;; esac
 case "$TAG" in */*|*..*) usage "tag '$TAG' holds a path character" ;; esac
 
-for t in gh jq; do command -v "$t" >/dev/null 2>&1 || usage "$t is not on PATH"; done
+for t in git gh jq; do command -v "$t" >/dev/null 2>&1 || usage "$t is not on PATH"; done
 SIGNIFY=''
 for c in signify-openbsd signify; do
   if command -v "$c" >/dev/null 2>&1; then SIGNIFY=$c; break; fi
@@ -61,7 +61,6 @@ fi
 size_of() { wc -c < "$1" | tr -d ' '; }
 
 if [ ! -f "$KEY" ] || [ ! -r "$KEY" ]; then usage "key file '$KEY' is not a readable file"; fi
-[ -z "$PUB" ] || { [ -f "$PUB" ] && [ -r "$PUB" ]; } || usage "public key '$PUB' is not a readable file"
 [ -f "$TARGETS_TOML" ] || usage "cannot find $TARGETS_TOML (run this script from a checkout)"
 
 # Tier 1 triples come from the one source of truth, the support matrix.
@@ -71,6 +70,16 @@ TIER1=$(awk '
   /^tier[ \t]*=[ \t]*1[ \t]*($|#)/ { tier=1 }
   END { if (t != "" && tier == 1) print t }' "$TARGETS_TOML")
 [ -n "$TIER1" ] || die "no tier 1 target found in $TARGETS_TOML"
+
+SCR=$(mktemp -d "${TMPDIR:-/tmp}/idris2x-sign.XXXXXX")
+trap 'rm -rf "$SCR"' EXIT
+
+# 0. The built-in channel of the launchers in this release is src/definitions/release-channel at the tag they were built
+# from. A signature that does not verify with its key would make every one of them refuse the channel.
+git -C "$HERE/.." show "refs/tags/$TAG:src/definitions/release-channel" > "$SCR/release-channel" 2>/dev/null \
+  || die "cannot read src/definitions/release-channel at tag $TAG in this checkout (git fetch origin tag $TAG)"
+bash "$HERE/check-release-channel.sh" "$SCR/release-channel" >/dev/null || die "the built-in channel at tag $TAG is not fit for a release"
+printf 'untrusted comment: built-in channel key of %s\n%s\n' "$TAG" "$(sed 's/^[^ ]* //' "$SCR/release-channel")" > "$SCR/builtin.pub"
 
 if [ -z "$OUT" ]; then
   OUT=$(mktemp -d "${TMPDIR:-/tmp}/idris2x-release.XXXXXX")
@@ -96,10 +105,6 @@ gh release download "$TAG" --repo "$REPO" --dir "$OUT" --pattern '*' \
 [ -f "$OUT/v1.json" ] || die 'the draft has no v1.json'
 [ -f "$OUT/SHA256SUMS" ] || die 'the draft has no SHA256SUMS'
 [ ! -e "$OUT/v1.json.sig" ] || die 'the draft already holds v1.json.sig; refusing to sign twice'
-
-
-SCR=$(mktemp -d "${TMPDIR:-/tmp}/idris2x-sign.XXXXXX")
-trap 'rm -rf "$SCR"' EXIT
 
 # 3. SHA256SUMS covers every asset, and every line matches.
 n=0
@@ -213,13 +218,9 @@ now_cmp=$(date -u +%Y-%m-%dT%H:%M:%S)
 "$SIGNIFY" -S -s "$KEY" -m "$OUT/v1.json" -x "$OUT/v1.json.sig" \
   || { rm -f "$OUT/v1.json.sig"; die 'signify -S failed; nothing was signed'; }
 [ -s "$OUT/v1.json.sig" ] || die 'signify wrote no signature'
-if [ -n "$PUB" ]; then
-  "$SIGNIFY" -V -p "$PUB" -m "$OUT/v1.json" -x "$OUT/v1.json.sig" >/dev/null \
-    || { rm -f "$OUT/v1.json.sig"; die "the new signature does not verify with $PUB (wrong key?); it was removed"; }
-  printf 'sign-channel: signature verifies with %s\n' "$PUB"
-else
-  printf 'sign-channel: no --pub given, so the signature was not verified against a public key\n'
-fi
+"$SIGNIFY" -V -p "$SCR/builtin.pub" -m "$OUT/v1.json" -x "$OUT/v1.json.sig" >/dev/null \
+  || { rm -f "$OUT/v1.json.sig"; die "the new signature does not verify with the built-in key at $TAG (wrong secret key?); it was removed"; }
+printf 'sign-channel: the signature verifies with the key built into the launchers of %s\n' "$TAG"
 
 printf '\nSigned: %s/v1.json.sig\nNothing has been uploaded or published. To finish, run:\n\n' "$OUT"
 printf '  gh release upload %s %s/v1.json.sig --repo %s\n' "$TAG" "$OUT" "$REPO"

@@ -77,8 +77,12 @@ fi
 # channel manifest: merge this bundle in, bump channel_version (monotonic)
 M="$OUT/v1.json"; [ -f "$M" ] || echo '{"schema":1,"channel_version":0,"bundles":{},"compat":{},"deprecated":[]}' > "$M"
 PREV=$(jq -r .channel_version "$M"); NEXT=${CHV:-$((PREV+1))}
+# GNU date takes -d, BSD and macOS date take -v. An empty or malformed expiry stops here, before anything is signed.
+EXP=$(date -u -d '+90 days' +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -v+90d +%Y-%m-%dT%H:%M:%SZ) \
+  || { echo "make-capsule: cannot compute the expiry date" >&2; exit 1; }
+[[ $EXP =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || { echo "make-capsule: bad expiry '$EXP'" >&2; exit 1; }
 jq --arg k "idris2@$IV" --arg t "$TARGET" --arg u1 "$BASE/$NAME.tar.gz" --arg sha "$SHA" --argjson size "$SIZE" \
-   --arg g "${MIN_GLIBC:-}" --arg cv "$CV" --argjson next "$NEXT" --arg exp "$(date -u -d '+90 days' +%Y-%m-%dT%H:%M:%SZ)" '
+   --arg g "${MIN_GLIBC:-}" --arg cv "$CV" --argjson next "$NEXT" --arg exp "$EXP" '
    .channel_version=$next | .expires=$exp |
    .bundles[$k][$t] = {urls: [$u1], sha256: $sha, size: $size, min_glibc: (if $g=="" then null else $g end), chez: $cv} |
    .compat[$k] = {chez: $cv, platforms: (.bundles[$k] | keys)}' "$M" > "$M.tmp" && mv "$M.tmp" "$M"

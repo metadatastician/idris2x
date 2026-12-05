@@ -13,9 +13,9 @@ use crate::store::{cache, hex, hold, now, utc, write_failed};
 use serde_json::{json, Map, Value};
 use std::{fs, io::Write, path::Path};
 
-/// The release channel's address and signify public key. None until the first release is signed, so for now the
-/// channel must be named in idris2x.toml. No environment variable can name another key.
-const RELEASE: Option<(&str, &str)> = None;
+/// The built-in channel: `src/definitions/release-channel` holds its address and signify public key on one line,
+/// or nothing, and then the channel must be named in idris2x.toml. No environment variable can name another key.
+const RELEASE: &str = include_str!("definitions/release-channel");
 const B64: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /// Standard padded base64, or None.
@@ -68,11 +68,12 @@ pub fn pin(ver: &str) -> R<()> {
     let tf = toml_path(&lf);
     // The channel idris2x.toml names, or the built-in one. A pin of another version than idris2x.toml asks for is
     // refused: install would refuse the lock it wrote (I1).
+    let release = RELEASE.trim().split_once(' ').map(|(u, k)| (u.into(), k.into()));
     let named = || match toml(&lf)? {
         Some(t) if t.idris2.shown() != ver => {
             Err(Fail::PinDriftOtherVersion { toml: t.idris2.into(), version: host(ver).into() })
         }
-        t => Ok(t.and_then(|t| t.channel).or(RELEASE.map(|(u, k)| (u.into(), k.into())))),
+        t => Ok(t.and_then(|t| t.channel).or(release.clone())),
     };
     let Some((url, key)) = named()? else {
         return Err(Fail::UsageNoChannel { file: host(&tf).into() });
@@ -84,7 +85,8 @@ pub fn pin(ver: &str) -> R<()> {
     let what = "the key in idris2x.toml is not a signify Ed25519 public key";
     let (kid, pk) = signify(&key, 32).ok_or_else(|| malformed(what, tf.clone()))?;
     let (c, offline, sig_url) = (cache()?, flag("IDRIS2X_OFFLINE")?, format!("{url}.sig"));
-    let id = hex(ring::digest::digest(&ring::digest::SHA256, url.as_bytes()).as_ref());
+    let sha = |b: &[u8]| hex(ring::digest::digest(&ring::digest::SHA256, b).as_ref());
+    let id = sha(url.as_bytes());
     let (m, log) = (c.join(format!("manifests/{}.sig", &id[..16])), c.join("staging/fetch.log"));
     let at = |p: &Path| p.display().to_string();
     _ = fs::create_dir_all(c.join("staging")).and(fs::create_dir_all(c.join("manifests")));
@@ -140,9 +142,7 @@ pub fn pin(ver: &str) -> R<()> {
     let dir =
         fs::canonicalize(p.parent().filter(|d| *d != Path::new("")).unwrap_or(Path::new(".")));
     let dir = dir.map_err(|e| write_failed("taking the lock", &e, p))?;
-    let turn =
-        hex(ring::digest::digest(&ring::digest::SHA256, dir.as_os_str().as_encoded_bytes())
-            .as_ref());
+    let turn = sha(dir.as_os_str().as_encoded_bytes());
     _ = fs::create_dir_all(c.join("locks"));
     let (_held, holder) =
         hold(&dir, c.join(format!("locks/pin-{}.holder", &turn[..16])), wait, |_, who| {
