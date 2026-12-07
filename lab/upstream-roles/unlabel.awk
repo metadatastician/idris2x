@@ -20,7 +20,16 @@ function unlabel_inner(s,    i, j, pre, rest, e, g) {
   g = substr(rest, j + length(", given "), length(rest) - j - length(", given "))
   return pre "Mismatch between: " g " and " e "."
 }
-{ $0 = unlabel_inner($0) }
+# Step 3b keeps the stock line and appends the roles:
+#   Mismatch between: G and E. Expected E, given G.   ->   Mismatch between: G and E.
+function unlabel_suffix(s,    i, j) {
+  i = index(s, "Mismatch between: ")
+  if (i == 0) return s
+  j = index(substr(s, i), ". Expected ")
+  if (j == 0 || substr(s, length(s)) != ".") return s
+  return substr(s, 1, i + j - 1)
+}
+{ $0 = unlabel_suffix(unlabel_inner($0)) }
 {
   if ($0 ~ /Expected type:$/) { pre = substr($0, 1, length($0) - length("Expected type:")); state = 1; next }
   if (state == 1) { e = $0; state = 2; next }
