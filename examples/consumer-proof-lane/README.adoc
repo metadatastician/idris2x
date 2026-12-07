@@ -5,7 +5,7 @@
 How an estate repository takes its Idris 2 compiler from idris2x for its proof lane: pinned, digest-verified, and the
 same on every machine. It is written for the first consumers (heron-polyfeed-reader, then bofj-kitt) and works for any.
 
-*State (2026-11-30).* Nothing is released yet. This kit has been run end to end against a capsule built from the
+*State (2026-12-07).* Nothing is released yet. This kit has been run end to end against a capsule built from the
 pinned sources and a channel signed with a throwaway key (`rehearse.sh`, below). A consumer can adopt it now with a
 self-built launcher, or wait for the first release.
 
@@ -34,10 +34,33 @@ cargo install --locked --git https://github.com/metadatastician/idris2x --rev <c
 ----
 
 That `cargo install` line was run on 2026-11-30 with `--rev c4df559` (main at the time) and built `idris2x 0.1.0`.
+The first consumer, heron-polyfeed-reader (its PR #13), reported this lane green on a GitHub runner with
+`--rev 5e166fea`, together with its five negative controls.
+
+`cargo install` installs the `idris2x` binary and nothing else. A consumer that also builds a trial channel (a
+capsule packed with `scripts/proto/make-capsule.sh` and served by the `fixture_server` example, as `rehearse.sh`
+does) needs a checkout of idris2x at the same pinned commit as well; neither file is installed by `cargo install`.
 
 After the first release, the launcher is downloaded from the release and checked against its `SHA256SUMS`, and the
 `cargo install` line goes. Cache `$XDG_CACHE_HOME/idris2x` (default `~/.cache/idris2x`) keyed on the lock's hash to
 skip the capsule download. A cache hit is still verified (`idris2x verify`).
+
+== Running a consumer's own scripts with the capsule
+
+`idris2x exec` runs only the programs the capsule lists (`idris2`, `chez` and its other entries). Any other name,
+`bash` included, is refused with `E-USAGE`. A consumer step that is a shell script, for example a check that
+regenerates a file from the Idris 2 sources, needs the capsule's environment instead. Take it from
+`idris2x env --json` and pass it to the script, without `eval` (the estate's Hypatia rules refuse shell `eval`):
+
+[source,bash]
+----
+mapfile -t capsule_env < <(idris2x env --json | jq -r 'to_entries[] | "\(.key)=\(.value)"')
+env -i HOME="$HOME" "${capsule_env[@]}" ./regen-check.sh
+----
+
+`env -i` starts from an empty environment, so nothing the shell inherited, such as `IDRIS2_*`, `LD_PRELOAD` or
+`SCHEMEHEAPDIRS`, reaches the script: the same reset `idris2x exec` applies (ADR 0005). The JSON's `PATH` puts the
+capsule's `bin` first and keeps the caller's `PATH` after it.
 
 == The section 6 deviation record
 
@@ -61,6 +84,12 @@ After the first idris2x release:
 . replace the `cargo install` line with the release download, checked against `SHA256SUMS`.
 
 == Rehearsal (run from the idris2x checkout)
+
+It needs `jq`, `zstd` and `signify-openbsd` (to sign the throwaway channel). Building the toolchain it packs
+needs `libgmp-dev` for Idris 2, and the Idris 2 bootstrap runs `/usr/bin/env scheme`: put the Chez prefix's `bin`
+on `PATH` for that build. Setting `SCHEME=` alone is not enough (heron's trial saw that build fail with return code
+127).
+
 
 [source,bash]
 ----
