@@ -4,3 +4,7 @@
 # [XPASS] and FAILS the run: the bug is gone, and a person must delete the line here and update docs/status/UPSTREAM-NOTES.adoc.
 # unicode_paths: the Chez backend mis-quotes non-ASCII paths (docs/status/UPSTREAM-NOTES.adoc).
 unicode_paths 0.8.0
+# space_store_compiled: the Chez backend's Unix startup script runs the program through the #! line of its .so, which
+# names the Chez path; Linux splits that line at a space (docs/status/UPSTREAM-NOTES.adoc,
+# docs/upstream/chez-startup-script.adoc).
+space_store_compiled 0.8.0

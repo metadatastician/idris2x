@@ -60,7 +60,8 @@ Windows Tier 2 and the bounded maintenance agent stay in Phase 3 as tracked foll
 * [ ] Relocatable `bin/idris2` (ADR 0018, 2026-12-07): the factory writes it from `capsule.json`, and canary 13
   (`wrapper_by_name`) guards it. Done in the factory; it reaches users with the first factory-built capsules. The
   upstream fix is drafted, not sent (`docs/upstream/chez-startup-script.adoc`). Canary 13 passed on all four Tier 1
-  targets in the factory workflow (2026-12-07).
+  targets in the factory workflow (2026-12-07). Store paths with a space: canary 14 records the upstream limit
+  (expected failure on 0.8.0); `selftest` reports it with a fix.
 
 === Phase 2 — Trust layer
 * [ ] Mirrors, hedged fetch, nightly canaries, churn drill, status page

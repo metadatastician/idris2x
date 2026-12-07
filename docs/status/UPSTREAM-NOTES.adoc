@@ -26,6 +26,9 @@ NOTE: Upstream paths written `Idris2:<path>` are relative to `src/` in idris-lan
 * idris2x stance: the launcher never relies on the shebang; it execs `scheme --program idris2.so` directly (ADR 0005).
   The factory writes its own `bin/idris2` from `capsule.json` in place of upstream's (ADR 0018). Draft issue, not
   sent: `docs/upstream/chez-startup-script.adoc`.
+* Canary `space_store_compiled` is an expected failure for `idris2@0.8.0`: a program compiled through a store path with
+  a space cannot start (6 of 14 canaries fail in such a path, all for this reason). `idris2x selftest` reports it as
+  `E-PROBE-CODEGEN` (`path-has-spaces`), with the fix.
 
 == Idris 2 — INSTALL.md and envvars.rst
 

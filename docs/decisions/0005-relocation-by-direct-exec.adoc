@@ -17,6 +17,12 @@ prefix outside the store, so that installing a package cannot change a verified 
 Amended by ADR 0018 (accepted 2026-12-07): the launcher still execs Chez directly, but the capsule no longer ships
 upstream's `bin/idris2`. The factory writes its own from `capsule.json` for callers that do not use the launcher.
 
+Corrected 2026-12-07: the measurement above held for the compiler, not for the programs it compiles. Under a store
+path that contains a space, a program compiled with the Chez backend cannot start: its `#!` line names the store's
+Chez, and the kernel splits the line at the space. On that day 6 of 14 canaries failed for that reason in such a
+path. Canary 14 (`space_store_compiled`) records it as an expected failure on Idris 2 0.8.0. `idris2x selftest`
+reports it as `E-PROBE-CODEGEN` (`path-has-spaces`), with the fix (chaos drill T15).
+
 == Context
 
 Idris 2's installed `bin/idris2` is a POSIX sh script that execs `bin/idris2_app/idris2.so`, whose first line is
@@ -54,7 +60,9 @@ built compiler into its baked prefix).
 
 === Positive
 * No `sh`, no `readlink -f`, no `zsh` on macOS, no shebang length limit, no SIP interaction; warm path is a stat plus an execve.
-* The store path may contain spaces and non-ASCII characters (verified for spaces; see ADR note on Idris 2's own non-ASCII bug).
+* The store path may contain spaces and non-ASCII characters *for the compiler itself* (see ADR note on Idris 2's own
+  non-ASCII bug). Programs compiled with the Chez backend under a store path with a space cannot start (see the
+  correction under Status); refc programs can.
 
 === Negative
 * Programs compiled *through* the capsule embed `#!<store>/bin/scheme --program`; garbage-collecting or moving that capsule breaks them.
