@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+= Results: the scratch-patch experiment for roles in unification errors
+:toc:
+
+Run on 2026-12-07, at the owner's request, as proposed in `unify-roles.adoc`. The patched compiler was built in a
+scratch directory outside this repository and is not shipped. Nothing was sent to idris-lang. The scripts are
+`lab/upstream-roles/`.
+
+== Setup
+
+* Upstream: Idris 2 tag `v0.8.0` (commit `15a3e4e7`), on Chez Scheme 10.4.1 (sha256 matches ADR 0004).
+* Each patched compiler was bootstrapped with the stock 0.8.0. A check of the build log confirmed that the changed
+  modules were recompiled, not reused from the stock build.
+* Test command, the same for every run:
++
+----
+make test INTERACTIVE='' only=idris2 threads=4
+----
++
+This is upstream's `idris2` test category, the one that holds the error-message tests. The other categories
+(backends, libraries) were not run.
+
+== Results
+
+[cols="2,3,1,4",options="header"]
+|===
+| Run | Change | Result | Reading
+| Stock `v0.8.0` | none | 604 of 604 pass | The baseline. Every failure below is caused by the patch.
+| Step 1 | tag added; `RolesUnknown` at every construction site (14 modules, 45 lines added, 38 removed) | 604 of 604 pass | The change is invisible on its own, as the draft predicted.
+| Step 2 | `checkExp` tags its error `GivenFirst`; the printer labels known roles (26 more changed lines) | 583 pass, 21 fail | All 21 are changed messages, examined below.
+|===
+
+=== The 21 changed tests
+
+Each failing test's new output was rewritten back into the stock form by `unlabel.awk`. All 21 then match upstream's
+expected output byte for byte. *21 of 21 differ only by the relabelling*; nothing else in any message moved.
+
+The 21 tests hold *44* labelled blocks. Each was judged against its source, which I did by hand. *44 of 44 have
+expected and given the right way round*. Three needed a closer look:
+
+* `interface/interface027`: the caret is on the first argument of `==`, and its type `X 4` is labelled given. The
+  expected `X 5` was fixed by elaborating the other argument first. The label is true, but a reader may not expect
+  the second argument to set the expectation.
+* `with/with008`: a pattern on a left-hand side. The pattern's type is labelled given, and the with-block's type
+  expected. That is correct in the checker's sense; whether "given" reads naturally for a pattern is a wording
+  question for upstream.
+* `perf/perf005`: the body builds a term with 8 arrows in its type, against a declaration with 7. The body is
+  labelled given, which is correct.
+
+In *2 of 44* blocks the two types print as the same text:
+
+* `error/error033`: `Maybe Int` against `Maybe Int`;
+* `interactive/interactive042`: `Either b b` against `Either b b`.
+
+The labels are true but tell the reader nothing; the difference is hidden in implicit arguments or in names that
+print alike. The stock text has the same defect, and it is upstream issue #305. Roles do not fix it, and do not make
+it worse.
+
+The 21 tests, by category:
+
+* `basic`: 001, 016, 030, 034;
+* `error`: 001, 003, 022, 024, 025, 026, 033, and `perror034`;
+* `data/record004`, `interactive/interactive042`, `interface/interface027`, `perf/perf005`;
+* `reflection`: 001, 005;
+* `with/with008`, `misc/namespace002`, `misc/with003`.
+
+If the change went upstream, these 21 `expected` files would be updated in the same pull request.
+
+=== The lab corpus through the patched compiler
+
+The step 2 compiler was run with `--check` on the lab's 12 corpus programs, and compared with
+`tests/diagnostics-lab/corpus/roles.tsv`, which was written on 2026-11-30, before any output.
+
+* *4 of 12* programs are labelled: C01, C03, C05 and C08. *4 of 4* are the right way round.
+* These are the same 4 programs where the lab relied on assumption A1, the order of the outermost pair. On this
+  corpus, the compiler now states A1 as a fact.
+* The other 8 are not labelled, as designed:
+** C02, C06, C07 and C10 are literals at the wrong type, not mismatches;
+** C04 and C09 are equality constraints, which carry no roles;
+** C11 and C12 are undefined names.
+
+== What this does not show
+
+* *Only the `idris2` test category was run.* The backend and library categories were not run on any build,
+  including stock.
+* *Inner errors are untouched.* They stay `RolesUnknown`, so `convertErrorS` has no tag to flip yet. Step 2 labels
+  only the outer pair at `checkExp`. Tagging the inner pair, and flipping it on every swap as the proof
+  `verification/proofs/idris2/Diagnostics/UnifyRoles.idr` models, is the next step. It is not done.
+* *Other `convertWithLazy` callers are untouched.* Their roles are not known (`App.idr` metavariable solutions, binder
+  checks), so they stay unlabelled.
+* *One rater.* The 44 judgements are mine and have not been checked by a second rater.
+* *Wording.* "Expected type" and "Given type" are this lab's choice. Upstream may prefer other words.
+
+== Side effect on this machine
+
+`make install` in the patched tree put the compiler under the given `PREFIX`, but its libraries went to the default
+`~/.idris2/idris2-0.8.0/`, which did not exist before this run. Afterwards the stock lab was checked again: 38 tests
+passed and 0 failed, with byte-identical golden outputs, so the stock toolchain was unaffected.
