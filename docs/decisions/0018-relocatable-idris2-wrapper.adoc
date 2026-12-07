@@ -64,7 +64,8 @@ source file, and the factory writes its own in its place. The zero-fork policy h
 
 Canary 13, `wrapper_by_name`, guards the decision. It runs the capsule's `bin/idris2` by name from a probe tree
 whose `idris2.so` names a Chez that exists nowhere. Measured on 2026-12-07 on x86_64 Linux: the factory's wrapper
-passes; upstream's fails with exit 127.
+passes; upstream's fails with exit 127. The factory workflow on the same day ran it on all four Tier 1
+targets (aarch64 and x86_64, Linux and macOS): it passed on each.
 
 == Consequences
 
@@ -78,8 +79,9 @@ passes; upstream's fails with exit 127.
 === Negative
 * The capsule's digest changes. Nothing is published yet, so no lock is affected (I4).
 * The wrapper is a sh script, which is what ADR 0005 avoided for the launcher. On macOS it calls zsh, as upstream's
-  does, and SIP strips `DYLD_*` from the sh process; the wrapper sets `DYLD_LIBRARY_PATH` itself after that. This is
-  not yet measured on macOS.
+  does, and SIP strips `DYLD_*` from the sh process; the wrapper sets `DYLD_LIBRARY_PATH` itself after that. Canary
+  `wrapper_by_name` passed on aarch64 and x86_64 macOS in the factory workflow on 2026-12-07
+  (https://github.com/metadatastician/idris2x/actions/runs/47843594255).
 * A caller who sets `CHEZ`, `IDRIS2_PREFIX` or another capsule variable by hand keeps its own value. This is
   deliberate: the wrapper defaults and does not reset. The strict path is `idris2x exec`.
 
