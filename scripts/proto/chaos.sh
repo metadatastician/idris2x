@@ -224,8 +224,9 @@ if [ -n "$IDRIS2_PREFIX" ]; then section "T14 idris2 canaries (space-free cache)
   t "exec -- idris2 --version"       0 "$X" exec -- idris2 --version
   t "selftest (chez_codegen, relocatable_artifact, refc)" 0 "$X" selftest
   sed 's/^/        /' "$W/out.txt"
-  # The thirteen canaries on the installed capsule. unicode_paths is a documented upstream bug (tests/canaries/expected-fail.txt):
-  # run.sh reports it [XFAIL] and exits 0, and if the bug is ever fixed it reports [XPASS] and exits non-zero, which fails here.
+  # The fourteen canaries on the installed capsule. unicode_paths and space_store_compiled are documented upstream bugs
+  # (tests/canaries/expected-fail.txt): run.sh reports each [XFAIL] and exits 0, and if a bug is ever fixed it reports
+  # [XPASS] and exits non-zero, which fails here.
   t "canaries: tests/canaries/run.sh on the installed capsule (known failures allowed, XPASS not)" 0 "$P/../../tests/canaries/run.sh" "$IDRIS2X_CACHE/store/sha256-$DIG"
   sed 's/^/        /' "$W/out.txt"
   assert "  unicode_paths is reported XFAIL (a known upstream bug), not XPASS" grep -q '^\[XFAIL\] unicode_paths' "$W/out.txt"

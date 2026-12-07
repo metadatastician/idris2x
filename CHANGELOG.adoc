@@ -170,6 +170,11 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
   not, and resets nothing (`idris2x exec` keeps the full reset). Canary 13, `wrapper_by_name`, fails on a capsule
   with upstream's wrapper and passes on the factory's. *Migration:* rebuild capsules. The capsule digest changes;
   nothing is published yet. A draft upstream issue, not sent, is `docs/upstream/chez-startup-script.adoc`.
+* Canary 14, `space_store_compiled`, is an expected failure on Idris 2 0.8.0. A program compiled through a store path
+  that contains a space cannot start: its `#!` line names the store's Chez, and the kernel splits the line at the
+  space. In such a path, 6 of 14 canaries fail for this reason (measured 2026-12-07). ADR 0005 said the canaries
+  passed in a path with spaces; that held for the compiler only, and the ADR and the capsule-factory wiki page now
+  say so. `idris2x selftest` already reports the limit (`E-PROBE-CODEGEN`, `path-has-spaces`, chaos drill T15).
 
 ==== Not yet
 

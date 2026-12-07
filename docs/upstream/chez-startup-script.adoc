@@ -66,7 +66,7 @@ ____
   exits 127 by name, by path and through a symlink (ADR 0018; canary `wrapper_by_name` fails on such a capsule).
 * Measured the same day: a program compiled through the capsule under a store path containing a space has the line
   `#!<store with space>/bin/scheme --program` and exits 127. The same program compiled with `--cg refc` runs.
-  This finding is tracked separately.
+  Canary `space_store_compiled` records it as an expected failure on 0.8.0, and reports XPASS once it is fixed.
 * The Windows forms: `startChezCmd` and `startChezWinSh` in `Chez.idr` at `v0.8.0` pass `"\{ chez }" \{ progType }`
   explicitly.
 * No upstream patch was built or tested for this draft. The fix sketched above is unmeasured, and the text says

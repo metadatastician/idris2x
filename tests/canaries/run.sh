@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MPL-2.0
 # SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell
-# run.sh — run the 13 atomic canaries against a capsule root (relocated tree with bin/scheme + bin/idris2_app/idris2.so).
+# run.sh — run the 14 atomic canaries against a capsule root (relocated tree with bin/scheme + bin/idris2_app/idris2.so).
 # A canary listed in expected-fail.txt for this Idris 2 version is reported [XFAIL] and does not fail the run; if it PASSES
 # it is reported [XPASS] and fails the run, so a fixed upstream bug cannot go unnoticed.
 # usage: tests/canaries/run.sh CAPSULE_ROOT [--quick]      exit 0 only if every selected canary passes or is a listed known failure
@@ -50,6 +50,13 @@ check wrapper_by_name "ok" "$(echo "$out" | grep -q -E "^Idris 2, version $IV(-[
 if [ "$QUICK" != --quick ]; then
 # 6 relocatable_artifact: compiled program keeps working after being moved and with a clean environment
 mkdir -p "$T/moved dir"; cp -a "$T/build/exec" "$T/moved dir/exec"; out=$(env -i PATH=/usr/bin:/bin "$T/moved dir/exec/chez_codegen" 2>&1); check relocatable_artifact "chez_codegen ok" "$out"
+# 14 space_store_compiled: a program compiled through a capsule whose store path contains a space starts. The Chez
+# backend writes the Chez path into the program's #! line, and the kernel splits that line at the space (ADR 0005,
+# docs/status/UPSTREAM-NOTES.adoc). Here CHEZ names the capsule's own scheme through a directory with a space in it.
+mkdir -p "$T/store with space/bin" "$T/sp"; ln -s "$ROOT/bin/scheme" "$T/store with space/bin/scheme"
+cp "$HERE/src/ChezCodegen.idr" "$T/sp/Main.idr"
+out=$(cd "$T/sp" && CHEZ="$T/store with space/bin/scheme" idris2 -o sp Main.idr 2>&1 >/dev/null && ./build/exec/sp 2>&1)
+check space_store_compiled "chez_codegen ok" "$out"
 # 7 prelude_base
 cp "$HERE/src/PreludeBase.idr" "$T/PreludeBase.idr"; out=$(cd "$T" && idris2 -o prelude_base PreludeBase.idr 2>&1 >/dev/null && ./build/exec/prelude_base 2>&1); check prelude_base "prelude_base ok 55 3 [1, 2, 3]" "$out"
 # 8 concurrent_build: two independent compilations at once in separate build dirs

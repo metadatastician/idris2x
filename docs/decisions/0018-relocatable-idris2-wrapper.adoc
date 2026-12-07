@@ -87,4 +87,5 @@ targets (aarch64 and x86_64, Linux and macOS): it passed on each.
 
 === Neutral
 * Programs compiled through the capsule still carry `#!<store>/bin/scheme --program` (ADR 0005, Negative). This ADR
-  does not change that. A store path that contains a space breaks such programs; that is tracked separately.
+  does not change that. A store path that contains a space breaks such programs; canary 14
+  (`space_store_compiled`) records it as an expected failure.

@@ -14,7 +14,9 @@ Per Idris 2 release and target:
 . Build Chez Scheme from the sha256-pinned `csv<ver>.tar.gz` with `--disable-x11 --disable-curses` (runtime deps: libc and libm only).
 . Build Idris 2 from its tag with `make bootstrap` and `make install` using the *same* `PREFIX` and an absolute `CHEZ`.
 . Merge both trees, drop bootstrap artifacts, add licences (Apache-2.0 + NOTICE, BSD-3, LZ4, Nanopass, zlib), `capsule.json` and `sha256sums.txt`.
-. Relocation probe: move the tree into a path with spaces and run all thirteen canaries.
+. Relocation probe: unpack the tree at a path other than its build path and run all fourteen canaries. A store path
+  that contains a space is a known limit (canary `space_store_compiled`; `idris2x selftest` reports it as
+  `E-PROBE-CODEGEN`), so the probe path has none.
 . Pack reproducibly (sorted, fixed mtime, numeric owners), attest, publish as an immutable release, mirror.
 
 Measured: Chez 164 s, Idris 2 bootstrap 604 s on four cores.
