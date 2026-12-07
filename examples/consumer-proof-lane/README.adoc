@@ -56,13 +56,14 @@ regenerates a file from the Idris 2 sources, needs the capsule's environment ins
 ----
 command -v idris2x >/dev/null && command -v jq >/dev/null || { echo "need idris2x and jq on PATH" >&2; exit 1; }
 json=$(idris2x env --json) || exit 1  # stop here: never run the script without the capsule's environment
-mapfile -d '' -t capsule_env < <(jq -j 'to_entries[] | "\(.key)=\(.value)\u0000"' <<<"$json")
+mapfile -d '' -t capsule_env < <(jq -j 'to_entries[] | "\(.key)=\(.value)\u0000"' <<<"$json") && wait $! || exit 1
 env -i HOME="$HOME" ${TMPDIR:+TMPDIR="$TMPDIR"} ${LANG:+LANG="$LANG"} "${capsule_env[@]}" ./regen-check.sh
 ----
 
 The output of `idris2x env` is captured first, so a failure stops the step instead of running the script with an
-empty environment (where a host `idris2` could be found). The entries are split on NUL, not on newlines, so a value
-that contains a newline stays one argument.
+empty environment (where a host `idris2` could be found). `wait $!` (bash 4.4 or later) does the same for `jq`,
+whose exit status the process substitution would otherwise hide. The entries are split on NUL, not on newlines, so a
+value that contains a newline stays one argument.
 
 `env -i` starts from an empty environment, so nothing the shell inherited, such as `IDRIS2_*`, `LD_PRELOAD` or
 `SCHEMEHEAPDIRS`, reaches the script. This is stricter than `idris2x exec`, which clears only those code variables
