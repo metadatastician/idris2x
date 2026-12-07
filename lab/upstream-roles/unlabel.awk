@@ -7,6 +7,20 @@
 #   Given type:               and:
 #       G                         E
 # Lines are buffered: "Expected type:" opens a block of four lines.
+# Step 3 also labels the inner mismatch, on one line:
+#   Mismatch: expected E, given G.   ->   Mismatch between: G and E.
+function unlabel_inner(s,    i, j, pre, rest, e, g) {
+  i = index(s, "Mismatch: expected ")
+  if (i == 0) return s
+  pre = substr(s, 1, i - 1)
+  rest = substr(s, i + length("Mismatch: expected "))
+  j = index(rest, ", given ")
+  if (j == 0 || substr(rest, length(rest)) != ".") return s
+  e = substr(rest, 1, j - 1)
+  g = substr(rest, j + length(", given "), length(rest) - j - length(", given "))
+  return pre "Mismatch between: " g " and " e "."
+}
+{ $0 = unlabel_inner($0) }
 {
   if ($0 ~ /Expected type:$/) { pre = substr($0, 1, length($0) - length("Expected type:")); state = 1; next }
   if (state == 1) { e = $0; state = 2; next }
