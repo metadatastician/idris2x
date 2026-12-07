@@ -29,6 +29,8 @@ This is upstream's `idris2` test category, the one that holds the error-message 
 | Stock `v0.8.0` | none | 604 of 604 pass | The baseline. Every failure below is caused by the patch.
 | Step 1 | tag added; `RolesUnknown` at every construction site (14 modules, 45 lines added, 38 removed) | 604 of 604 pass | The change is invisible on its own, as the draft predicted.
 | Step 2 | `checkExp` tags its error `GivenFirst`; the printer labels known roles (26 more changed lines) | 583 pass, 21 fail | All 21 are changed messages, examined below.
+| Step 3 | inner errors tagged `CallOrder` and resolved by `checkExp`; the inner line *rewritten* as "Mismatch: expected E, given G." | 581 pass, 23 fail | 20 are changed messages; 3 are real breakages, below.
+| Step 3b | as step 3, but the stock inner line is kept word for word and the roles *appended* | 583 pass, 21 fail | The same 21 as step 2, all changed messages; nothing breaks.
 |===
 
 === The 21 changed tests
@@ -80,16 +82,75 @@ The step 2 compiler was run with `--check` on the lab's 12 corpus programs, and 
 ** C04 and C09 are equality constraints, which carry no roles;
 ** C11 and C12 are undefined names.
 
+=== Step 3 and 3b: the inner errors (run on 2026-12-07)
+
+Why a relative tag is enough. Inside the unifier, every path that reverses the pair sets the `swap` flag, and
+`convertErrorS` and `postponeS` reverse it back before throwing or postponing. Every call site with `swap = True`
+in `Core/Unify.idr` was read to confirm this. So every `CantConvert` the unifier throws already holds its two terms in
+the order of the *outermost* unify call, and the "flip on every swap" that the proof models is exactly this existing
+re-swap.
+
+The unifier therefore tags its errors `CallOrder`, meaning "first term on the side of the call's first argument".
+`checkExp`, which calls with (got, expected), resolves `CallOrder` to `GivenFirst`.
+
+One hazard is handled. Inside `checkExp`'s call, `solveConstraints` retries *other* postponed constraints, whose
+errors belong to other calls. They arrive wrapped in the retry's own `WhenUnifying`, which stays `RolesUnknown`, and
+resolution stops there.
+
+*Step 3* rewrote the inner line as `Mismatch: expected E, given G.` 23 tests changed:
+
+* 20 differ only by the relabelling, outer and inner.
+* 3 break: `error/error025`, `failing/failing001` and `reg/reg057`. Each has a `failing "..."` block whose
+  expected text quotes `Mismatch between: ...`. Failing blocks match error text by substring (`checkError` in
+  `Idris/Error.idr`), so rewording the line breaks them.
+
+This is a compatibility cost beyond upstream's tests: any user's `failing "Mismatch between: ..."` block would break
+the same way.
+
+*Step 3b* keeps the stock line word for word and appends the roles:
+
+----
+Mismatch between: Nat and Integer. Expected Integer, given Nat.
+----
+
+Result:
+
+* 583 of 604 pass. The 21 changed tests are exactly step 2's 21.
+* 21 of 21 differ only by the relabelling. `unlabel.awk` removes the appended roles and the outer labels, and the
+  result matches upstream's expected output byte for byte.
+* The 3 failing-block tests pass again.
+
+*Inner labels judged.* Step 3 printed 48 inner labels and step 3b 42. The other 6 sat inside the failure messages of
+the 3 broken tests, which step 3b no longer prints. All 48 were checked against the outer pair they belong to:
+
+* 41 passed an automatic check that the inner given type occurs inside the outer given type, and the inner expected
+  type inside the outer expected type.
+* 7 were checked by hand, and all 7 keep the outer orientation.
+** `basic/basic016` (3): the inner pair compares binder types of the two lambdas, for example `Nat` against
+   `Integer`, on the same sides as the outer pair.
+** `interface/interface027` (1): unification strips `S` from `4` and `5` down to `0` against `1`.
+** `interactive/interactive042` (3): the inner given text carries a binding-site note,
+   `(implicitly bound at ...)`, which the outer text lacks.
+
+*The corpus through step 3b.* The same 4 programs as before are labelled (C01, C03, C05, C08), each now with both
+the outer labels and the appended inner roles. 4 of 4 are correct against `roles.tsv`.
+
+In all 4, the inner pair is the whole outer pair, because no corpus program has a nested mismatch. The lab's
+"focus" path is still not exercised.
+
 == What this does not show
 
 * *Only the `idris2` test category was run.* The backend and library categories were not run on any build,
   including stock.
-* *Inner errors are untouched.* They stay `RolesUnknown`, so `convertErrorS` has no tag to flip yet. Step 2 labels
-  only the outer pair at `checkExp`. Tagging the inner pair, and flipping it on every swap as the proof
-  `verification/proofs/idris2/Diagnostics/UnifyRoles.idr` models, is the next step. It is not done.
+* *Inner errors outside `checkExp` stay unresolved.* Steps 3 and 3b tag the unifier's inner errors `CallOrder`, but
+  only `checkExp` resolves that tag. Errors from other callers, and from retried constraints, print the stock text.
+* *The swap invariant is read, not proved.* That every reversal of the pair sets the `swap` flag was confirmed by
+  reading every such call site in `Core/Unify.idr` at `v0.8.0`. It is not a machine-checked fact about the compiler.
+  The proof `verification/proofs/idris2/Diagnostics/UnifyRoles.idr` models the design, not this code.
 * *Other `convertWithLazy` callers are untouched.* Their roles are not known (`App.idr` metavariable solutions, binder
   checks), so they stay unlabelled.
-* *One rater.* The 44 judgements are mine and have not been checked by a second rater.
+* *One rater.* All judgements, 44 outer labels and 48 inner labels, are mine and have not been checked by a second
+  rater.
 * *Wording.* "Expected type" and "Given type" are this lab's choice. Upstream may prefer other words.
 
 == Side effect on this machine

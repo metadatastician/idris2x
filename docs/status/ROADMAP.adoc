@@ -54,7 +54,9 @@ Windows Tier 2 and the bounded maintenance agent stay in Phase 3 as tracked foll
   proposal (roles in the error type, D2) is drafted in `docs/upstream/unify-roles.adoc` with its proof
   `Diagnostics/UnifyRoles.idr`; not sent. Its scratch-patch experiment ran on 2026-12-07
   (`docs/upstream/unify-roles-experiment.adoc`): step 1 kept upstream's `idris2` tests at 604 of 604; step 2 changed
-  21, all only by the relabelling, with 44 of 44 labels the right way round. Not wired into CI.
+  21, all only by the relabelling, with 44 of 44 labels the right way round. Steps 3 and 3b tag the inner errors too: appending
+  the inner roles (3b) keeps 583 of 604 passing, with the same 21 changes and 48 inner labels consistent; rewording
+  the line (3) broke 3 `failing` blocks. Not wired into CI.
 * [ ] Relocatable `bin/idris2` (ADR 0018, 2026-12-07): the factory writes it from `capsule.json`, and canary 13
   (`wrapper_by_name`) guards it. Done in the factory; it reaches users with the first factory-built capsules. The
   upstream fix is drafted, not sent (`docs/upstream/chez-startup-script.adoc`). Canary 13 passed on all four Tier 1

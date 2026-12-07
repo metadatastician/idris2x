@@ -14,9 +14,16 @@ regenerate the patch from the pinned tag.
 `patch-step2.sh`::
   On top of step 1: `checkExp` tags the error it rethrows `GivenFirst`, and the printer labels the two types when the
   tag is known.
+`patch-step3.sh`::
+  On top of step 2: the unifier tags its errors `CallOrder`, and `checkExp` resolves that tag to `GivenFirst`. Resolution
+  stops at the retry wrapper. The inner line is *rewritten*. 3 of upstream's tests break, because `failing` blocks
+  match its old text.
+`patch-step3b.sh`::
+  On top of step 3: keep the stock inner line and *append* the roles. No test breaks.
 `unlabel.awk`::
   Rewrites step 2's labelled block back into the stock form, so that a diff against upstream's expected output shows
-  any change other than the relabelling.
+  any change other than the relabelling. It handles all three forms: the outer block, step 3's rewritten line and
+  step 3b's appended roles.
 
 == Reproducing it
 
@@ -39,6 +46,12 @@ for t in $(cat $T/failures); do
   awk -f lab/upstream-roles/unlabel.awk $T/$t/output | diff -q - $T/$t/expected >/dev/null \
     && echo "relabel-only $t" || echo "OTHER CHANGE $t"
 done
+
+cp -a idris2-step2 idris2-step3b
+lab/upstream-roles/patch-step3.sh idris2-step3b
+lab/upstream-roles/patch-step3b.sh idris2-step3b
+(cd idris2-step3b && make all IDRIS2_BOOT="$(command -v idris2)" SCHEME=scheme \
+   && make test INTERACTIVE='' only=idris2 threads=4)        # expect: the same 21 failures as step 2
 ----
 
 Caution: `make install` in the patched tree installs the compiler under `PREFIX` but writes its libraries to the
