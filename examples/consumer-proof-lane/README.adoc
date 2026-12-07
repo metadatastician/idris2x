@@ -54,13 +54,37 @@ regenerates a file from the Idris 2 sources, needs the capsule's environment ins
 
 [source,bash]
 ----
-mapfile -t capsule_env < <(idris2x env --json | jq -r 'to_entries[] | "\(.key)=\(.value)"')
-env -i HOME="$HOME" "${capsule_env[@]}" ./regen-check.sh
+command -v idris2x >/dev/null && command -v jq >/dev/null || { echo "need idris2x and jq on PATH" >&2; exit 1; }
+json=$(idris2x env --json) || exit 1  # stop here: never run the script without the capsule's environment
+mapfile -d '' -t capsule_env < <(jq -j 'to_entries[] | "\(.key)=\(.value)\u0000"' <<<"$json")
+env -i HOME="$HOME" ${TMPDIR:+TMPDIR="$TMPDIR"} ${LANG:+LANG="$LANG"} "${capsule_env[@]}" ./regen-check.sh
 ----
 
+The output of `idris2x env` is captured first, so a failure stops the step instead of running the script with an
+empty environment (where a host `idris2` could be found). The entries are split on NUL, not on newlines, so a value
+that contains a newline stays one argument.
+
 `env -i` starts from an empty environment, so nothing the shell inherited, such as `IDRIS2_*`, `LD_PRELOAD` or
-`SCHEMEHEAPDIRS`, reaches the script: the same reset `idris2x exec` applies (ADR 0005). The JSON's `PATH` puts the
-capsule's `bin` first and keeps the caller's `PATH` after it.
+`SCHEMEHEAPDIRS`, reaches the script. This is stricter than `idris2x exec`, which clears only those code variables
+(ADR 0005) and keeps ordinary ones. Pass each ordinary variable the script needs explicitly, as `TMPDIR` and `LANG`
+are above. The JSON's `PATH` puts the capsule's `bin` first and keeps the caller's `PATH` after it.
+
+Inside the script, run the compiler as `scheme --program "$IDRIS2_INC_SRC/idris2.so"`, for example through a
+function:
+
+[source,bash]
+----
+idris2() { scheme --program "$IDRIS2_INC_SRC/idris2.so" "$@"; }
+----
+
+Do not call the capsule's `bin/idris2` by name. That upstream wrapper starts `idris2.so` through its `#!` line, which
+names the Chez Scheme path on the machine that built the capsule, so on any other machine it fails (exit 127) or
+starts a different Chez. `idris2x exec idris2` already starts the compiler with the capsule's own `scheme`, and the
+function above does the same. A function does not reach programs the script starts, such as `make`; give those the
+same command explicitly.
+
+`idris2x env` does not hold the capsule's lock, unlike `idris2x exec`, so do not run `idris2x gc` while the script
+runs: it may remove the capsule from under it.
 
 == The section 6 deviation record
 
