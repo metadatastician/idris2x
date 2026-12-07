@@ -10,6 +10,8 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 
 ==== Added
 
+* `tests/capsule_wrapper_test.sh`: a hermetic test of the factory's `bin/idris2` wrapper (ADR 0018) on stub prefixes with
+  the build-time Chez deleted, run on every pull request in `estate-rules.yml`. Canary 13 needs a full toolchain build.
 * `creusot` runs on every pull request (no path filter) so it can be a required check, and `.github/rulesets/Required-Checks.json`
   lists the eight check runs the owner may require: chaos, Rust CI, estate-rules, mint-gates, the three secret-scan jobs and creusot.
 * Chaos gate: every check has a stable ID, and `scripts/proto/chaos-gate.sh` compares each run's IDs with the committed

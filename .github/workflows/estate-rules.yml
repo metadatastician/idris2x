@@ -388,3 +388,8 @@ jobs:
         run: sudo apt-get install -y --no-install-recommends signify-openbsd
       - name: Channel signing script (happy path and refusals)
         run: bash tests/sign_channel_test.sh
+      # The capsule factory's bin/idris2 wrapper (ADR 0018), against stub Chez and Idris 2
+      # prefixes with the build-time Chez deleted: by name, path, symlink and space;
+      # env defaults; negative controls (upstream shape exits 127, unsafe value fails).
+      - name: Capsule bin/idris2 wrapper (ADR 0018, hermetic)
+        run: bash tests/capsule_wrapper_test.sh
