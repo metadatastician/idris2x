@@ -38,7 +38,7 @@ If this repository is archived:
 == Responsibilities
 
 * *Approve data, not write code.* Routine maintenance is a channel patch: a JSON diff, `channel_version + 1`, a new signature. The launcher changes rarely (monthly "engine train" at most).
-* *Keep the canaries green.* The nightly matrix runs the 12 canaries in `tests/canaries/` against every Tier 1 capsule. Red is triaged within the week.
+* *Keep the canaries green.* The nightly matrix runs the 13 canaries in `tests/canaries/` against every Tier 1 capsule. Red is triaged within the week.
 * *Hold the human gates:* signing keys, the support matrix (`src/definitions/targets.toml`), Class B/C merges, releases of the launcher.
 * *Announce deprecations two quarters ahead* in the channel's `deprecated` list and in CHANGELOG.adoc.
 

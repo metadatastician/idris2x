@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+= Draft upstream issue: the Chez backend's Unix startup script depends on the #! line of the .so
+:toc:
+
+Status: *draft, not sent.* The owner chose on 2026-12-07 (review of #37, ADR 0018) to take the fix upstream as well as in the
+capsule factory. Nobody contacts idris-lang until the owner has approved the text. The estate's rule against generated
+text upstream (`docs/dx/ADOPTION.adoc`) still applies: the owner rewrites or approves every word that is posted. Owner
+ruling D2 made the unification-roles proposal (`unify-roles.adoc`) the first one to go upstream. The owner decides
+whether this one goes before it, after it or with it.
+
+Paths such as `Compiler/Scheme/Chez.idr` are in the Idris 2 compiler at tag `v0.8.0` (commit `15a3e4e7`), relative
+to its `src` directory.
+
+== Draft issue text (for the owner to edit)
+
+____
+*The Chez backend's Unix startup script runs the program through the `#!` line of its `.so`, so an installation or
+a compiled program cannot be moved, and breaks on long paths or paths with spaces*
+
+On Unix, the script that the Chez backend writes for a program (`startChez` in `Compiler/Scheme/Chez.idr`), and so
+the installed `bin/idris2` too, ends with:
+
+----
+"$DIR/<name>_app/<name>.so" "$@"
+----
+
+The `.so` file then starts through its first line, `#!<absolute path of the Chez used at build time> --program`
+(`Chez.idr:91`). Three things follow:
+
+. *An installed compiler cannot be moved to another machine.* If the build machine's Chez path does not exist there,
+  `idris2` exits 127 (`idris2.so: not found`). If a different Chez is at that path, it silently starts that one.
+. *A path with a space breaks every compiled program.* Linux splits the `#!` line at the first space, so a program
+  compiled under `/home/a b/...` cannot start (exit 127).
+. *Long paths break.* Linux limits the `#!` line to 256 bytes (128 before kernel 5.1).
+
+The Windows scripts do not have this problem: `startChezCmd` and `startChezWinSh` run the Chez explicitly,
+`"<chez>" --program "<target>"`.
+
+Reproduction (Idris 2 0.8.0, Chez Scheme 10.4.1, x86_64 Linux):
+
+----
+make bootstrap SCHEME=/opt/chez/bin/scheme PREFIX=/opt/idris2
+cp -a /opt/idris2 /tmp/moved && mv /opt/chez /opt/chez.hidden
+/tmp/moved/bin/idris2 --version        # .../idris2.so: not found, exit 127
+----
+
+Possible fix, for discussion:
+
+. Make `startChez` run the Chez explicitly, as the Windows scripts do:
+  `exec "<chez>" --program "$DIR/<target>" "$@"`. This removes the dependence on the `#!` line, and with it the
+  length limit and the failure on spaces. The `.so` files keep their `#!` line, so nothing that runs them directly
+  breaks.
+. Optionally, let the Chez be chosen at run time, for example `"${CHEZ:-<chez>}"`, or a Chez found next to the
+  script. That makes an installation relocatable. Whether `CHEZ`, which today chooses the Chez for *compiling*,
+  should also choose the Chez for *running*, is a question for the maintainers.
+
+We have worked around it downstream: idris2x, a toolchain launcher, writes its own `bin/idris2` that runs
+`<capsule>/bin/scheme --program <capsule>/bin/idris2_app/idris2.so`. We would rather the startup script did this
+for everyone, including compiled programs, which a downstream wrapper cannot fix.
+____
+
+== Evidence behind the text
+
+* Measured 2026-12-07 on a relocated 0.8.0 capsule with the build machine's Chez hidden: upstream's `bin/idris2`
+  exits 127 by name, by path and through a symlink (ADR 0018; canary `wrapper_by_name` fails on such a capsule).
+* Measured the same day: a program compiled through the capsule under a store path containing a space has the line
+  `#!<store with space>/bin/scheme --program` and exits 127. The same program compiled with `--cg refc` runs.
+  This finding is tracked separately.
+* The Windows forms: `startChezCmd` and `startChezWinSh` in `Chez.idr` at `v0.8.0` pass `"\{ chez }" \{ progType }`
+  explicitly.
+* No upstream patch was built or tested for this draft. The fix sketched above is unmeasured, and the text says
+  "for discussion" for that reason.
