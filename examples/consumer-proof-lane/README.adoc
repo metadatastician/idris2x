@@ -5,7 +5,7 @@
 How an estate repository takes its Idris 2 compiler from idris2x for its proof lane: pinned, digest-verified, and the
 same on every machine. It is written for the first consumers (heron-polyfeed-reader, then bofj-kitt) and works for any.
 
-*State (2026-11-30).* Nothing is released yet. This kit has been run end to end against a capsule built from the
+*State (2026-12-07).* Nothing is released yet. This kit has been run end to end against a capsule built from the
 pinned sources and a channel signed with a throwaway key (`rehearse.sh`, below). A consumer can adopt it now with a
 self-built launcher, or wait for the first release.
 
@@ -34,10 +34,58 @@ cargo install --locked --git https://github.com/metadatastician/idris2x --rev <c
 ----
 
 That `cargo install` line was run on 2026-11-30 with `--rev c4df559` (main at the time) and built `idris2x 0.1.0`.
+The first consumer, heron-polyfeed-reader (its PR #13), reported this lane green on a GitHub runner with
+`--rev 5e166fea`, together with its five negative controls.
+
+`cargo install` installs the `idris2x` binary and nothing else. A consumer that also builds a trial channel (a
+capsule packed with `scripts/proto/make-capsule.sh` and served by the `fixture_server` example, as `rehearse.sh`
+does) needs a checkout of idris2x at the same pinned commit as well; neither file is installed by `cargo install`.
 
 After the first release, the launcher is downloaded from the release and checked against its `SHA256SUMS`, and the
 `cargo install` line goes. Cache `$XDG_CACHE_HOME/idris2x` (default `~/.cache/idris2x`) keyed on the lock's hash to
 skip the capsule download. A cache hit is still verified (`idris2x verify`).
+
+== Running a consumer's own scripts with the capsule
+
+`idris2x exec` runs only the programs the capsule lists (`idris2`, `chez` and its other entries). Any other name,
+`bash` included, is refused with `E-USAGE`. A consumer step that is a shell script, for example a check that
+regenerates a file from the Idris 2 sources, needs the capsule's environment instead. Take it from
+`idris2x env --json` and pass it to the script, without `eval` (the estate's Hypatia rules refuse shell `eval`):
+
+[source,bash]
+----
+command -v idris2x >/dev/null && command -v jq >/dev/null || { echo "need idris2x and jq on PATH" >&2; exit 1; }
+json=$(idris2x env --json) || exit 1  # stop here: never run the script without the capsule's environment
+mapfile -d '' -t capsule_env < <(jq -j 'to_entries[] | "\(.key)=\(.value)\u0000"' <<<"$json") && wait $! || exit 1
+env -i HOME="$HOME" ${TMPDIR:+TMPDIR="$TMPDIR"} ${LANG:+LANG="$LANG"} "${capsule_env[@]}" ./regen-check.sh
+----
+
+The output of `idris2x env` is captured first, so a failure stops the step instead of running the script with an
+empty environment (where a host `idris2` could be found). `wait $!` (bash 4.4 or later) does the same for `jq`,
+whose exit status the process substitution would otherwise hide. The entries are split on NUL, not on newlines, so a
+value that contains a newline stays one argument.
+
+`env -i` starts from an empty environment, so nothing the shell inherited, such as `IDRIS2_*`, `LD_PRELOAD` or
+`SCHEMEHEAPDIRS`, reaches the script. This is stricter than `idris2x exec`, which clears only those code variables
+(ADR 0005) and keeps ordinary ones. Pass each ordinary variable the script needs explicitly, as `TMPDIR` and `LANG`
+are above. The JSON's `PATH` puts the capsule's `bin` first and keeps the caller's `PATH` after it.
+
+Inside the script, run the compiler as `scheme --program "$IDRIS2_INC_SRC/idris2.so"`, for example through a
+function:
+
+[source,bash]
+----
+idris2() { scheme --program "$IDRIS2_INC_SRC/idris2.so" "$@"; }
+----
+
+Do not call the capsule's `bin/idris2` by name. That upstream wrapper starts `idris2.so` through its `#!` line, which
+names the Chez Scheme path on the machine that built the capsule, so on any other machine it fails (exit 127) or
+starts a different Chez. `idris2x exec idris2` already starts the compiler with the capsule's own `scheme`, and the
+function above does the same. A function does not reach programs the script starts, such as `make`; give those the
+same command explicitly.
+
+`idris2x env` does not hold the capsule's lock, unlike `idris2x exec`, so do not run `idris2x gc` while the script
+runs: it may remove the capsule from under it.
 
 == The section 6 deviation record
 
@@ -61,6 +109,12 @@ After the first idris2x release:
 . replace the `cargo install` line with the release download, checked against `SHA256SUMS`.
 
 == Rehearsal (run from the idris2x checkout)
+
+It needs `jq`, `zstd` and `signify-openbsd` (to sign the throwaway channel). Building the toolchain it packs
+needs `libgmp-dev` for Idris 2, and the Idris 2 bootstrap runs `/usr/bin/env scheme`: put the Chez prefix's `bin`
+on `PATH` for that build. Setting `SCHEME=` alone is not enough (heron's trial saw that build fail with return code
+127).
+
 
 [source,bash]
 ----
