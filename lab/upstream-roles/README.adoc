@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+= Scratch-patch experiment: roles in Idris 2's unification errors
+
+The scripts that produced the results in `../../docs/upstream/unify-roles-experiment.adoc`. They edit a *scratch*
+checkout of the Idris 2 compiler. idris2x does not fork, patch or ship Idris 2 (its IS-NOT): the patched build is
+evidence for a proposal, and it lives only outside this repository. No Idris 2 source is stored here; the scripts
+regenerate the patch from the pinned tag.
+
+`patch-step1.sh`::
+  Adds `data UnifyRoles = GivenFirst | ExpectedFirst | RolesUnknown` and a field of that type to `CantConvert` and
+  `WhenUnifying`. Every construction site passes `RolesUnknown`. Each edit checks that it applied and stops loudly
+  if not.
+`patch-step2.sh`::
+  On top of step 1: `checkExp` tags the error it rethrows `GivenFirst`, and the printer labels the two types when the
+  tag is known.
+`unlabel.awk`::
+  Rewrites step 2's labelled block back into the stock form, so that a diff against upstream's expected output shows
+  any change other than the relabelling.
+
+== Reproducing it
+
+Needs Chez Scheme 10.4.1, GMP headers, and the stock Idris 2 0.8.0 to bootstrap with.
+
+[source,bash]
+----
+git clone --depth 1 --branch v0.8.0 https://github.com/idris-lang/Idris2.git idris2-step1
+lab/upstream-roles/patch-step1.sh idris2-step1
+(cd idris2-step1 && make all IDRIS2_BOOT="$(command -v idris2)" SCHEME=scheme \
+   && make test INTERACTIVE='' only=idris2 threads=4)        # expect: 604/604 tests successful
+
+cp -a idris2-step1 idris2-step2
+lab/upstream-roles/patch-step2.sh idris2-step2
+(cd idris2-step2 && make all IDRIS2_BOOT="$(command -v idris2)" SCHEME=scheme \
+   && make test INTERACTIVE='' only=idris2 threads=4)        # expect: 21 failures, listed in tests/failures
+
+T=idris2-step2/tests
+for t in $(cat $T/failures); do
+  awk -f lab/upstream-roles/unlabel.awk $T/$t/output | diff -q - $T/$t/expected >/dev/null \
+    && echo "relabel-only $t" || echo "OTHER CHANGE $t"
+done
+----
+
+Caution: `make install` in the patched tree installs the compiler under `PREFIX` but writes its libraries to the
+default `~/.idris2`. Check the stock toolchain afterwards (the lab's own tests do this).
