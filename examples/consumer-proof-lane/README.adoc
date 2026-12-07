@@ -70,19 +70,22 @@ value that contains a newline stays one argument.
 (ADR 0005) and keeps ordinary ones. Pass each ordinary variable the script needs explicitly, as `TMPDIR` and `LANG`
 are above. The JSON's `PATH` puts the capsule's `bin` first and keeps the caller's `PATH` after it.
 
-Inside the script, run the compiler as `scheme --program "$IDRIS2_INC_SRC/idris2.so"`, for example through a
-function:
+Inside the script, `idris2` by name runs the capsule's `bin/idris2`. In a capsule built by the factory after ADR 0018,
+that wrapper is written from `capsule.json` and starts the compiler with the capsule's own `scheme`, so it works on
+any machine. Canary `wrapper_by_name` checks this for every capsule the factory builds.
+
+A capsule built before ADR 0018, such as the one heron's first trial used, still has upstream's wrapper. That wrapper
+starts `idris2.so` through its `#!` line, which names the Chez Scheme path on the machine that built the capsule. On
+any other machine it fails (exit 127) or starts a different Chez. With such a capsule, run the compiler as
+`scheme --program "$IDRIS2_INC_SRC/idris2.so"`, for example through a function:
 
 [source,bash]
 ----
 idris2() { scheme --program "$IDRIS2_INC_SRC/idris2.so" "$@"; }
 ----
 
-Do not call the capsule's `bin/idris2` by name. That upstream wrapper starts `idris2.so` through its `#!` line, which
-names the Chez Scheme path on the machine that built the capsule, so on any other machine it fails (exit 127) or
-starts a different Chez. `idris2x exec idris2` already starts the compiler with the capsule's own `scheme`, and the
-function above does the same. A function does not reach programs the script starts, such as `make`; give those the
-same command explicitly.
+The function works with every capsule. It does not reach programs the script starts, such as `make`; give those the
+same command explicitly. `idris2x exec idris2` has always started the compiler with the capsule's own `scheme`.
 
 `idris2x env` does not hold the capsule's lock, unlike `idris2x exec`, so do not run `idris2x gc` while the script
 runs: it may remove the capsule from under it.

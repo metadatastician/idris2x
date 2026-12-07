@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MPL-2.0
 # SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell
-# run.sh — run the 12 atomic canaries against a capsule root (relocated tree with bin/scheme + bin/idris2_app/idris2.so).
+# run.sh — run the 13 atomic canaries against a capsule root (relocated tree with bin/scheme + bin/idris2_app/idris2.so).
 # A canary listed in expected-fail.txt for this Idris 2 version is reported [XFAIL] and does not fail the run; if it PASSES
 # it is reported [XPASS] and fails the run, so a fixed upstream bug cannot go unnoticed.
 # usage: tests/canaries/run.sh CAPSULE_ROOT [--quick]      exit 0 only if every selected canary passes or is a listed known failure
@@ -37,6 +37,16 @@ cp "$HERE/src/CFfiSupport.idr" "$T/CFfiSupport.idr"; out=$(cd "$T" && idris2 -o 
 cp -r "$HERE/ipkg_multi_module" "$T/pkg"; out=$(cd "$T/pkg" && idris2 --build canary.ipkg 2>&1 >/dev/null && ./build/exec/ipkg_multi_module 2>&1); check ipkg_multi_module "ipkg_multi_module ok 42" "$out"
 # 12 version_match
 check version_match "ok" "$(idris2 --version 2>&1 | grep -q -E "^Idris 2, version $IV(-[0-9a-f]+)?\$" && echo ok || idris2 --version 2>&1)"
+# 13 wrapper_by_name: the capsule's bin/idris2, run by name, starts the compiler without the #! line of idris2.so, which
+# names the Chez of the machine that built the capsule (ADR 0018). A probe tree links the capsule's files but holds an
+# idris2.so whose #! names a Chez that exists nowhere: upstream's wrapper fails there; the factory's runs bin/scheme.
+p="$T/probe/bin"; mkdir -p "$p/idris2_app"; cp "$ROOT/bin/idris2" "$p/idris2"; ln -s "$ROOT/bin/scheme" "$p/scheme"
+for e in "$ROOT"/*; do [ "${e##*/}" = bin ] || ln -s "$e" "$T/probe/"; done
+for f in "$ROOT/bin/idris2_app/"*; do [ "${f##*/}" = idris2.so ] || ln -s "$f" "$p/idris2_app/"; done
+{ echo '#!/nonexistent/build-machine/bin/scheme --program'; tail -n +2 "$ROOT/bin/idris2_app/idris2.so"; } > "$p/idris2_app/idris2.so"
+chmod 755 "$p/idris2_app/idris2.so"
+out=$(env -i HOME="${HOME:-/tmp}" PATH="$p:/usr/bin:/bin" idris2 --version 2>&1)
+check wrapper_by_name "ok" "$(echo "$out" | grep -q -E "^Idris 2, version $IV(-[0-9a-f]+)?\$" && echo ok || echo "$out")"
 if [ "$QUICK" != --quick ]; then
 # 6 relocatable_artifact: compiled program keeps working after being moved and with a clean environment
 mkdir -p "$T/moved dir"; cp -a "$T/build/exec" "$T/moved dir/exec"; out=$(env -i PATH=/usr/bin:/bin "$T/moved dir/exec/chez_codegen" 2>&1); check relocatable_artifact "chez_codegen ok" "$out"

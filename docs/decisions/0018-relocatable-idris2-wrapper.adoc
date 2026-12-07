@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+= ADR 0018. The capsule's bin/idris2 is written by the factory from capsule.json
+
+Date: 2026-12-07
+
+== Status
+
+Accepted by the owner on 2026-12-07. Of the four options in the review of #37, the owner chose the factory-written
+wrapper together with an upstream fix: "do 1 and 4 and anything else that needs to be done for completeness".
+
+Amends ADR 0005. That ADR still governs the launcher, which never runs a wrapper script. This ADR adds a wrapper for
+callers that do not go through the launcher.
+
+== Context
+
+ADR 0005 has the launcher exec `<store>/bin/scheme --program <store>/bin/idris2_app/idris2.so` directly. Its reason
+is that upstream's installed `bin/idris2` is a sh script that runs `idris2.so` itself. That file's first line,
+`#!<absolute path of the build machine's Chez> --program`, then decides which Chez starts the compiler. The capsule
+still shipped that upstream `bin/idris2`, and two common routes reach it:
+
+* `idris2x env` (and `env --json`) puts `<store>/bin` first on `PATH`, so a script or shell that runs `idris2` by name
+  gets upstream's wrapper.
+* A user or tool can run `<store>/bin/idris2` directly, or through a symlink.
+
+Found in the review of #37 and measured on a capsule copied to another path, with the build machine's Chez hidden.
+Upstream's wrapper exits 127 (`idris2.so: not found`) by name, by path and through a symlink. If a different Chez sits
+at the build machine's path, the wrapper silently starts that Chez instead. Either outcome breaks I3 (loud by
+default), and the second also breaks I1 (no silent drift). `idris2x exec idris2` was never affected.
+
+== Options considered
+
+. *The factory writes `bin/idris2` from `capsule.json`* (chosen). It is the most elegant and correct option, and the
+  most dependable.
+. *The factory rewrites the `#!` line of `idris2.so` to `#!/usr/bin/env -S scheme --program`.* Measured: exit 127
+  whenever the capsule's `bin` is not on `PATH`. When another `scheme` comes earlier on `PATH`, that one runs
+  silently (I1, I3). It also changes a byte of an upstream-built file, which comes close to the zero-fork line.
+. *`idris2x env` writes a shim directory outside the store and puts it on `PATH`.* It fixes capsules already built.
+  But it costs lines under the ADR 0015 budget, makes `env` write files (it only reads today), and defines the
+  compiler's argv a second time.
+. *The upstream fix alone.* Idris 2's generated wrapper would run `${CHEZ}` or a Chez found next to itself. This fixes
+  the problem at its source, but cannot change Idris 2 0.8.0 (I4), so 0.8.0 capsules would stay broken. Taken *as
+  well*: see the Idris 2 section of `docs/status/UPSTREAM-NOTES.adoc`.
+
+== Decision
+
+`scripts/proto/make-capsule.sh` replaces upstream's `bin/idris2` in every capsule that holds Idris 2. The replacement
+is a short POSIX sh script generated from the capsule's own `capsule.json`:
+
+* It finds the capsule from its own path, as upstream's wrapper does (`readlink -f` on Linux, zsh's `:A` on macOS),
+  so it works when run by name, by path, or through a symlink, and from a path with spaces.
+* It runs `capsule.json`'s `exec.idris2` argv, so the factory, the launcher and the wrapper share one definition:
+  `exec "$CAPSULE/bin/scheme" --program "$CAPSULE/bin/idris2_app/idris2.so" "$@"`.
+* For each variable in `capsule.json`'s `env` other than `PATH`, it sets the capsule's value only where the caller
+  has set none. The exceptions are `LD_LIBRARY_PATH` and `DYLD_LIBRARY_PATH`, which get the capsule's directory
+  prepended, as upstream's wrapper does. It resets nothing. Under `idris2x env` the launcher's values, including
+  ADR 0014's package prefix, therefore stand. `idris2x exec idris2` remains the one path with the full reset of
+  ADR 0005.
+* A value that sh would not take literally inside `"${K:-...}"` fails the build: the build fails rather than
+  emitting a wrong script.
+
+No Idris 2 or Chez Scheme file changes. Upstream's wrapper is an install-time product of the Chez backend, not a
+source file, and the factory writes its own in its place. The zero-fork policy holds.
+
+Canary 13, `wrapper_by_name`, guards the decision. It runs the capsule's `bin/idris2` by name from a probe tree
+whose `idris2.so` names a Chez that exists nowhere. Measured on 2026-12-07 on x86_64 Linux: the factory's wrapper
+passes; upstream's fails with exit 127.
+
+== Consequences
+
+=== Positive
+* `idris2` by name works under `idris2x env`, in scripts, and through `PATH`, `make` and other tools that do not know
+  idris2x. With the build machine's Chez hidden, the wrapper was measured to type-check, compile and run a program
+  (Chez and refc backends), by name, by path and through a symlink.
+* The consumer kit no longer needs its `scheme --program` workaround for capsules built after this change. The
+  workaround stays documented for capsules built before it.
+
+=== Negative
+* The capsule's digest changes. Nothing is published yet, so no lock is affected (I4).
+* The wrapper is a sh script, which is what ADR 0005 avoided for the launcher. On macOS it calls zsh, as upstream's
+  does, and SIP strips `DYLD_*` from the sh process; the wrapper sets `DYLD_LIBRARY_PATH` itself after that. This is
+  not yet measured on macOS.
+* A caller who sets `CHEZ`, `IDRIS2_PREFIX` or another capsule variable by hand keeps its own value. This is
+  deliberate: the wrapper defaults and does not reset. The strict path is `idris2x exec`.
+
+=== Neutral
+* Programs compiled through the capsule still carry `#!<store>/bin/scheme --program` (ADR 0005, Negative). This ADR
+  does not change that. A store path that contains a space breaks such programs; that is tracked separately.

@@ -163,6 +163,13 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
   `pin` needs a `[channel]` table in `idris2x.toml`. The release workflow refuses an empty or malformed file before it
   builds anything (`scripts/check-release-channel.sh`). `sign-channel.sh` reads the file at the tag with git and
   checks the new signature with that key, so its `--pub` option is gone. `tests/sign_channel_test.sh` has 27 cases.
+* The capsule's `bin/idris2` is written by the factory from `capsule.json` (ADR 0018), in place of upstream's wrapper.
+  Upstream's starts `idris2.so` through a `#!` line that names the build machine's Chez, so after relocation it exited
+  127, or started a different Chez. That affected `idris2` by name under `idris2x env`, and in scripts. The new wrapper
+  runs `capsule.json`'s `exec.idris2` with the capsule's own Chez. It sets capsule variables only where the caller has
+  not, and resets nothing (`idris2x exec` keeps the full reset). Canary 13, `wrapper_by_name`, fails on a capsule
+  with upstream's wrapper and passes on the factory's. *Migration:* rebuild capsules. The capsule digest changes;
+  nothing is published yet. A draft upstream issue, not sent, is `docs/upstream/chez-startup-script.adoc`.
 
 ==== Not yet
 
