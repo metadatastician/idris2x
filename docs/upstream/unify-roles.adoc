@@ -62,6 +62,11 @@ A mutant whose swap does not flip the tag fails to type-check (T1 is rejected). 
 * Step 1 left all 604 tests of upstream's `idris2` category passing, as did stock.
 * Step 2 changed 21 of them. All 21 differ only by the relabelling, and 44 of 44 labels are the right way round.
 * The patched compiler labels 4 of the 12 lab corpus programs, all 4 correctly.
+* Steps 3 and 3b tagged the inner errors too. The unifier already restores the call's order on every swap, so a
+  relative `CallOrder` tag that `checkExp` resolves is enough. Rewording the inner line (step 3) broke 3 tests,
+  because `failing "Mismatch between: ..."` blocks match error text by substring. Appending the roles to the stock
+  line (step 3b) broke none. 583 of 604 pass, the same 21 change as in step 2, all only by relabelling, and all 48
+  inner labels follow their outer pair. *Recommendation for the proposal: append, never reword.*
 
 The run departed from the plan below in two places, both recorded in the results:
 
