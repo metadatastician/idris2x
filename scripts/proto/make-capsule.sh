@@ -53,6 +53,35 @@ jq -n --arg name "$NAME" --arg iv "$IV" --arg cv "$CV" --arg t "$TARGET" --arg m
   exec: ({ chez: ["bin/scheme"] } + if $has_idris2=="yes" then { idris2: ["bin/scheme","--program","bin/idris2_app/idris2.so"] } else {} end),
   probes: ["pure_eval","version_match"],
   licenses: ["licenses/ChezScheme-LICENSE","licenses/Idris2-LICENSE"] }' > "$STAGE/capsule.json"
+# bin/idris2. Upstream's wrapper starts idris2.so through the .so's #! line, which names the Chez of the machine that
+# built the capsule, so it fails (exit 127) once the capsule is moved. It is replaced by one written from capsule.json,
+# which runs exec.idris2 with the capsule's own Chez (ADR 0018). No upstream file is changed: zero-fork holds.
+if [ -n "$IDRIS2" ]; then
+  {
+    cat <<'EOF'
+#!/bin/sh
+# Written by the idris2x capsule factory from capsule.json (ADR 0018), in place of upstream's wrapper, whose
+# idris2.so #! line names the Chez of the machine that built the capsule. It runs capsule.json's exec.idris2 with this
+# capsule's own Chez. It sets a capsule variable only where the caller has not set one, and resets nothing:
+# `idris2x exec idris2` is the path with the full environment reset (ADR 0005).
+set -e
+if [ "$(uname)" = Darwin ]; then DIR=$(zsh -c 'printf %s "$0:A:h"' "$0"); else DIR=$(dirname "$(readlink -f -- "$0")"); fi
+CAPSULE=$(dirname "$DIR")
+EOF
+    # A value goes inside "${K:-...}", so it may not hold " ` \ } or a $ other than ${CAPSULE}; the factory writes them all.
+    jq -r '
+      def v: if (gsub("\\$\\{CAPSULE\\}"; "") | test("[\"`\\\\}$]")) then error("capsule.json value not safe for sh: \(.)")
+             else gsub("\\$\\{CAPSULE\\}"; "$CAPSULE") end;
+      (.env | to_entries[] | select(.key != "PATH") | .key as $k | (.value | v) as $x |
+        if $k == "LD_LIBRARY_PATH" then
+          "export LD_LIBRARY_PATH=\"\($x)${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}\"",
+          "export DYLD_LIBRARY_PATH=\"\($x)${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}\""
+        else "export \($k)=\"${\($k):-\($x)}\"" end),
+      "exec " + ([.exec.idris2[] | if startswith("-") then . else ("${CAPSULE}/" + .) | v end | "\"" + . + "\""] | join(" "))
+        + " \"$@\""' "$STAGE/capsule.json"
+  } > "$STAGE/bin/idris2.new"
+  chmod 755 "$STAGE/bin/idris2.new"; mv -f "$STAGE/bin/idris2.new" "$STAGE/bin/idris2"
+fi
 (cd "$STAGE" && find . -type f ! -name sha256sums.txt -print0 | LC_ALL=C sort -z | xargs -0 "${SHA256[@]}") > "$STAGE/sha256sums.txt"
 
 TARFLAGS=(--sort=name --mtime='2001-01-01 00:00Z' --owner=0 --group=0 --numeric-owner --format=gnu -C "$STAGE")

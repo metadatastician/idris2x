@@ -14,6 +14,9 @@ dynamic loader load a library into the capsule's Chez, so an inherited value run
 Amended by ADR 0014 (proposed 2026-11-30): for the compiler only, `IDRIS2_PREFIX` names a per-capsule package
 prefix outside the store, so that installing a package cannot change a verified capsule.
 
+Amended by ADR 0018 (accepted 2026-12-07): the launcher still execs Chez directly, but the capsule no longer ships
+upstream's `bin/idris2`. The factory writes its own from `capsule.json` for callers that do not use the launcher.
+
 == Context
 
 Idris 2's installed `bin/idris2` is a POSIX sh script that execs `bin/idris2_app/idris2.so`, whose first line is

@@ -25,5 +25,6 @@ idris2x (Phase 0, measured on real builds; see link:../status/PHASE0-REPORT.adoc
 * link:0015-launcher-complexity-budget.adoc[0015] A complexity budget (logical lines and cognitive complexity) for what idris2x ships, in place of the line cap
 * link:0016-retire-the-prototype-as-oracle.adoc[0016] The bash prototype is retired as an oracle; the chaos gate runs the Rust launcher alone
 * link:0017-toolchain-deed-and-projections.adoc[0017] Proposed: a toolchain is described once, in deed clauses; its lock, Guix package and other forms are projected from them
+* link:0018-relocatable-idris2-wrapper.adoc[0018] The capsule's bin/idris2 is written by the factory from capsule.json, so it runs the capsule's own Chez after relocation
 
 A change to the channel schema, lock schema, exit codes or support matrix is Class C and needs a new ADR.
