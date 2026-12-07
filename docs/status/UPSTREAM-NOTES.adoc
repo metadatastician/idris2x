@@ -18,7 +18,9 @@ NOTE: Upstream paths written `Idris2:<path>` are relative to `src/` in idris-lan
 == Idris 2 — generated `#!<chez> --program` shebang
 
 * `Chez.idr:87-91` bakes the absolute Chez path into the compiled `.so`'s first line; the `/usr/bin/env scheme --program` fallback cannot work on Linux because the kernel passes `scheme --program` as one argument.
-* Linux limits the shebang line to 256 bytes (128 before kernel 5.1); long installation paths silently break.
+* Linux limits the shebang line to 256 bytes (128 before kernel 5.1). Past that, a compiled program fails with a
+  misleading error: measured 2026-12-07 on kernel 6.18 with a 310-byte `#!` line, `/bin/sh` runs the `.so` as a shell
+  script and exits 2 with `Syntax error: ")" unexpected`.
 * The installed `bin/idris2` is the same generated script (`startChez`, `Chez.idr:413-420`), so a moved installation
   cannot start: measured 2026-12-07, exit 127 by name, by path and through a symlink with the build machine's Chez
   hidden. A compiled program under a path with a space cannot start either: the kernel splits the `#!` line at the space.
