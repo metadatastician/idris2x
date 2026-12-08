@@ -9,6 +9,9 @@ text upstream (`docs/dx/ADOPTION.adoc`) still applies: the owner rewrites or app
 ruling D2 made the unification-roles proposal (`unify-roles.adoc`) the first one to go upstream. The owner decides
 whether this one goes before it, after it or with it.
 
+Refreshed on 2026-12-07 at the owner's request, before sending: the failures, and the shape of the proposed fix, were
+measured on a factory-built capsule (see "Evidence behind the text"). Still not sent.
+
 Paths such as `Compiler/Scheme/Chez.idr` are in the Idris 2 compiler at tag `v0.8.0` (commit `15a3e4e7`), relative
 to its `src` directory.
 
@@ -32,24 +35,36 @@ The `.so` file then starts through its first line, `#!<absolute path of the Chez
   `idris2` exits 127 (`idris2.so: not found`). If a different Chez is at that path, it silently starts that one.
 . *A path with a space breaks every compiled program.* Linux splits the `#!` line at the first space, so a program
   compiled under `/home/a b/...` cannot start (exit 127).
-. *Long paths break.* Linux limits the `#!` line to 256 bytes (128 before kernel 5.1).
+. *Long paths break, and misleadingly.* Linux limits the `#!` line to 256 bytes (128 before kernel 5.1). Past
+  that, the kernel refuses to run the `.so`. `/bin/sh` then reads the binary `.so` as a shell script and fails with a
+  syntax error (exit 2), which does not mention the path length.
 
 The Windows scripts do not have this problem: `startChezCmd` and `startChezWinSh` run the Chez explicitly,
-`"<chez>" --program "<target>"`.
+`"<chez>" <progType> "<target>"`.
 
-Reproduction (Idris 2 0.8.0, Chez Scheme 10.4.1, x86_64 Linux):
+Reproduction (Idris 2 0.8.0, Chez Scheme 10.4.1, x86_64 Linux), with Idris 2 installed under `$PREFIX` and built with
+the Chez at `$CHEZ_PREFIX`:
 
 ----
-make bootstrap SCHEME=/opt/chez/bin/scheme PREFIX=/opt/idris2
-cp -a /opt/idris2 /tmp/moved && mv /opt/chez /opt/chez.hidden
+cp -a "$PREFIX" /tmp/moved && mv "$CHEZ_PREFIX" "$CHEZ_PREFIX.hidden"
 /tmp/moved/bin/idris2 --version        # .../idris2.so: not found, exit 127
+----
+
+With a Chez whose path contains a space, or is long enough that the `#!` line passes 256 bytes, any compiled program
+fails too, with nothing moved:
+
+----
+idris2 Main.idr -o hello && ./build/exec/hello
+# space:       .../hello_app/hello.so: not found, exit 127
+# 310 bytes:   .../hello_app/hello.so: 2: Syntax error: ")" unexpected, exit 2
 ----
 
 Possible fix, for discussion:
 
 . Make `startChez` run the Chez explicitly, as the Windows scripts do:
-  `exec "<chez>" --program "$DIR/<target>" "$@"`. This removes the dependence on the `#!` line, and with it the
-  length limit and the failure on spaces. The `.so` files keep their `#!` line, so nothing that runs them directly
+  `exec "<chez>" <progType> "$DIR/<target>" "$@"`, where `<progType>` is `--program`, or `--script` for an
+  incremental build, as `schHeader` (`Chez.idr:91`) already chooses. This removes the dependence on the
+  `#!` line, and with it the length limit and the failure on spaces. The `.so` files keep their `#!` line, so nothing that runs them directly
   breaks.
 . Optionally, let the Chez be chosen at run time, for example `"${CHEZ:-<chez>}"`, or a Chez found next to the
   script. That makes an installation relocatable. Whether `CHEZ`, which today chooses the Chez for *compiling*,
@@ -69,5 +84,18 @@ ____
   Canary `space_store_compiled` records it as an expected failure on 0.8.0, and reports XPASS once it is fixed.
 * The Windows forms: `startChezCmd` and `startChezWinSh` in `Chez.idr` at `v0.8.0` pass `"\{ chez }" \{ progType }`
   explicitly.
-* No upstream patch was built or tested for this draft. The fix sketched above is unmeasured, and the text says
-  "for discussion" for that reason.
+* Refreshed 2026-12-07 on the x86_64 Linux capsule from factory run 47843594255 (kernel 6.18), whose `idris2.so`
+  names `/work/build/chez-prefix/bin/scheme`, a path that does not exist on the test machine:
+** Moved, by name: a wrapper of upstream's shape exits 127.
+** Space: with the capsule under a path with a space, a compiled `hello` exits 127 (`hello.so: not found`).
+** Long path: with the capsule under a path that makes the `#!` line 310 bytes, a compiled `hello` exits 2 with
+   `hello.so: 2: Syntax error: ")" unexpected`. This is the "misleadingly" in the issue text.
+** Shape of the fix: in both cases, the generated script with its last line replaced by hand with
+   `exec "<capsule>/bin/scheme" --program "$DIR/hello_app/hello.so" "$@"` prints `hello` and exits 0.
+* The cited lines were checked against `v0.8.0` (`15a3e4e7`): `schHeader` at `Chez.idr:91` writes `--program`, or
+  `--script` for an incremental build; `startChez` is at lines 413-420.
+* The reproduction commands are written generically. They were not run verbatim: the equivalent was run on the
+  factory-built tree above.
+* No upstream patch was built or tested. Only the *shape* of fix 1 was measured, by editing a generated script by
+  hand, and the text still says "for discussion". Fix 2 (choosing the Chez at run time) is what idris2x's own
+  `bin/idris2` does (ADR 0018), not something measured inside Idris 2.

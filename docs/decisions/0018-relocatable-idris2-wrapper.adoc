@@ -67,6 +67,10 @@ whose `idris2.so` names a Chez that exists nowhere. Measured on 2026-12-07 on x8
 passes; upstream's fails with exit 127. The factory workflow on the same day ran it on all four Tier 1
 targets (aarch64 and x86_64, Linux and macOS): it passed on each.
 
+`tests/capsule_wrapper_test.sh` guards it on every pull request without a toolchain build: it runs
+`make-capsule.sh` on stub prefixes, deletes the stub Chez that `idris2.so`'s `#!` names, and runs `bin/idris2` by
+name. It also checks the two rules canary 13 does not reach: caller values stand, and an unsafe value fails the build.
+
 == Consequences
 
 === Positive
