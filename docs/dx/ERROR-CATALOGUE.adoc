@@ -169,7 +169,8 @@ Rendered text: link:ERROR-CATALOGUE-RENDERED.adoc[generated page].
 | No `idris2x.lock` in the current directory
 | Which directory was searched
 | `idris2x pin <version>` (placeholder)
-| `no idris2x.lock in /path`. No reason given; did not say the lock is read from the current directory only.
+| `no idris2x.lock in /path`. No reason given; did not say the lock is read from the current directory only. Until
+  2026-12-29 the note said "current directory only", which hid `IDRIS2X_LOCK` (issue #46).
 
 | `E-PIN-NOT-FOUND` `no-target`
 | The lock has no capsule for this platform

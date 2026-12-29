@@ -97,7 +97,7 @@ Windows Tier 2 and the bounded maintenance agent stay in Phase 3 as tracked foll
 
 == Next actions
 
-. Owner: apply rulesets, enable immutable releases, create the wiki's first page, register at bestpractices.dev.
+. Owner: apply rulesets, register at bestpractices.dev. (Immutable releases are on and the wiki is published; checked 2026-12-29.)
 . Owner: apply `.github/rulesets/Chaos-Gate.json`, so that the chaos job gates every PR.
 . `vendor.yml` has run on GitHub (`CDLA-Permissive-2.0` is allowed for `webpki-root-certs` alone, owner ruling 2026-11-27): the job takes 3 min 51 s to 4 min 44 s, and its timeout stays at 30 minutes until the owner chooses a tighter one (ADR 0013).
 . Phase 2: a signed vendor tarball per release. Windows vendoring when its launcher is built.

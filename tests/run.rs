@@ -21,6 +21,7 @@ case "$1" in
       --version) echo 'Idris 2, version 0.8.0' ;;
       --prefix) printf '%s\n' "$IDRIS2_PREFIX" ;;
       --paths) printf '%s\n' "$IDRIS2_DATA" "$IDRIS2_LIBS" "${DESTDIR-unset}" ;;
+      where) pwd ;;
       loader) echo "loader ${LD_PRELOAD-unset} ${LD_AUDIT-unset}" ;;
       --cg|-o) [ "$1" = --cg ] && shift 2
         mkdir -p build/exec && printf '#!/bin/sh\necho chez_codegen ok\n' > "build/exec/$2" && chmod +x "build/exec/$2" ;;
@@ -147,6 +148,38 @@ fn exec_and_run_reset_the_environment_and_pass_every_word() {
         "cannot-start",
         17,
     );
+}
+
+/// A proof harness that changes into a source root names the lock with IDRIS2X_LOCK (issue #46): the program runs
+/// in the caller's directory, and the lock is never looked for in a parent directory.
+#[test]
+fn exec_from_a_subdirectory_reads_the_lock_that_idris2x_lock_names() {
+    let t = Tmp::new("exec-subdir");
+    installed(&t, &capsule(CHEZ, &[]), &[]);
+    let sub = t.p("src/interface");
+    fs::create_dir_all(&sub).unwrap();
+    // idris2x.toml is read beside the lock, not in the caller's directory.
+    fs::write(sub.join("idris2x.toml"), "not toml").unwrap();
+    let from_sub = |lock: Option<&str>| {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_idris2x"));
+        c.env_clear().current_dir(&sub).env("PATH", "/usr/bin:/bin");
+        c.env("IDRIS2X_CACHE", t.p("cache"));
+        c.env("IDRIS2X_ERROR_FILE", t.p("error.json"));
+        c.envs(lock.map(|l| ("IDRIS2X_LOCK", l)));
+        c.args(["exec", "--locked", "--", "idris2", "where"]);
+        c.output().unwrap()
+    };
+    let absolute = t.p("idris2x.lock");
+    for lock in [absolute.to_str().unwrap(), "../../idris2x.lock"] {
+        let at = ok(&from_sub(Some(lock)));
+        assert_eq!(
+            PathBuf::from(at.trim()),
+            sub.canonicalize().unwrap(),
+            "{lock}"
+        );
+    }
+    let json = failed(&t, &from_sub(None), "E-PIN-NOT-FOUND", "no-lock", 10);
+    assert!(json.contains("set IDRIS2X_LOCK to its path"), "{json}");
 }
 
 #[test]

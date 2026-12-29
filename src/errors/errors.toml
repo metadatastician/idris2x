@@ -141,7 +141,7 @@ state = "Nothing was downloaded or changed."
 why = "idris2x never guesses a version. Every run is tied to a lock file, so the same command gives the same compiler on every machine."
 fix_lead = "If this is the project root, pin a version here:"
 fix_cmd = "idris2x pin <version>"
-fix_note = "If the project already has a lock file, change to the directory that holds it: the lock is read from the current directory only."
+fix_note = "If the project already has a lock file, change to the directory that holds it, or set IDRIS2X_LOCK to its path: no other directory is searched."
 auto = "placeholder"
 [[case]]
 error = "E-PIN-NOT-FOUND"
