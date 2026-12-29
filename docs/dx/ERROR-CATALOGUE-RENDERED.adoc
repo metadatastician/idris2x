@@ -732,8 +732,8 @@ If this is the project root, pin a version here:
 
     idris2x pin <version>
 
-If the project already has a lock file, change to the directory that holds it:
-the lock is read from the current directory only.
+If the project already has a lock file, change to the directory that holds it,
+or set IDRIS2X_LOCK to its path: no other directory is searched.
 
 More: idris2x explain E-PIN-NOT-FOUND
 https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-PIN-NOT-FOUND.adoc
@@ -759,8 +759,8 @@ If this is the project root, pin a version here:
 
     <ESC>[1midris2x pin <version><ESC>[0m
 
-If the project already has a lock file, change to the directory that holds it:
-the lock is read from the current directory only.
+If the project already has a lock file, change to the directory that holds it,
+or set IDRIS2X_LOCK to its path: no other directory is searched.
 
 More: idris2x explain E-PIN-NOT-FOUND
 https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-PIN-NOT-FOUND.adoc
@@ -775,7 +775,7 @@ idris2x: error[E-PIN-NOT-FOUND]: no idris2x.lock in /home/ada/proofs
   state: Nothing was downloaded or changed.
   why: idris2x never guesses a version. Every run is tied to a lock file, so the same command gives the same compiler on every machine.
   fix: idris2x pin <version>
-  note: If the project already has a lock file, change to the directory that holds it: the lock is read from the current directory only.
+  note: If the project already has a lock file, change to the directory that holds it, or set IDRIS2X_LOCK to its path: no other directory is searched.
   see: idris2x explain E-PIN-NOT-FOUND
   see: https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-PIN-NOT-FOUND.adoc
 ----
@@ -789,7 +789,7 @@ idris2x: <ESC>[1;31merror[E-PIN-NOT-FOUND]<ESC>[0m: no idris2x.lock in /home/ada
   <ESC>[1mstate<ESC>[0m: Nothing was downloaded or changed.
   <ESC>[1mwhy<ESC>[0m: idris2x never guesses a version. Every run is tied to a lock file, so the same command gives the same compiler on every machine.
   <ESC>[1mfix<ESC>[0m: <ESC>[1midris2x pin <version><ESC>[0m
-  <ESC>[1mnote<ESC>[0m: If the project already has a lock file, change to the directory that holds it: the lock is read from the current directory only.
+  <ESC>[1mnote<ESC>[0m: If the project already has a lock file, change to the directory that holds it, or set IDRIS2X_LOCK to its path: no other directory is searched.
   <ESC>[1msee<ESC>[0m: idris2x explain E-PIN-NOT-FOUND
   <ESC>[1msee<ESC>[0m: https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-PIN-NOT-FOUND.adoc
 ----
@@ -797,7 +797,7 @@ idris2x: <ESC>[1;31merror[E-PIN-NOT-FOUND]<ESC>[0m: no idris2x.lock in /home/ada
 .--json (both styles)
 [source,text]
 ----
-{"schema":1,"tool":"idris2x","level":"error","id":"E-PIN-NOT-FOUND","case":"no-lock","exit":10,"title":"nothing is pinned for this version and target","summary":"no idris2x.lock in /home/ada/proofs","context":{"lock":"idris2x.lock","dir":"/home/ada/proofs"},"state":"Nothing was downloaded or changed.","why":"idris2x never guesses a version. Every run is tied to a lock file, so the same command gives the same compiler on every machine.","fix":{"command":"idris2x pin <version>","note":"If the project already has a lock file, change to the directory that holds it: the lock is read from the current directory only.","auto":"placeholder"},"explain":"idris2x explain E-PIN-NOT-FOUND","docs":"https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-PIN-NOT-FOUND.adoc"}
+{"schema":1,"tool":"idris2x","level":"error","id":"E-PIN-NOT-FOUND","case":"no-lock","exit":10,"title":"nothing is pinned for this version and target","summary":"no idris2x.lock in /home/ada/proofs","context":{"lock":"idris2x.lock","dir":"/home/ada/proofs"},"state":"Nothing was downloaded or changed.","why":"idris2x never guesses a version. Every run is tied to a lock file, so the same command gives the same compiler on every machine.","fix":{"command":"idris2x pin <version>","note":"If the project already has a lock file, change to the directory that holds it, or set IDRIS2X_LOCK to its path: no other directory is searched.","auto":"placeholder"},"explain":"idris2x explain E-PIN-NOT-FOUND","docs":"https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-PIN-NOT-FOUND.adoc"}
 ----
 
 === E-PIN-NOT-FOUND, case `no-target`

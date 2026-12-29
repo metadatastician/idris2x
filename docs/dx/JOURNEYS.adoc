@@ -92,7 +92,7 @@ idris2x: error[E-PIN-NOT-FOUND]: no idris2x.lock in /home/ada/proofs
   state: Nothing was downloaded or changed.
   why: idris2x never guesses a version. Every run is tied to a lock file, so the same command gives the same compiler on every machine.
   fix: idris2x pin <version>
-  note: If the project already has a lock file, change to the directory that holds it: the lock is read from the current directory only.
+  note: If the project already has a lock file, change to the directory that holds it, or set IDRIS2X_LOCK to its path: no other directory is searched.
   see: idris2x explain E-PIN-NOT-FOUND
   see: https://github.com/metadatastician/idris2x/blob/main/docs/runbooks/E-PIN-NOT-FOUND.adoc
 [exit 10]

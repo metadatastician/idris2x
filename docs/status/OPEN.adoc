@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+= What is open in idris2x
+
+One page, checked on 2026-12-29 against main `aac3213`. The definition of complete and the full list of boxes are in
+link:ROADMAP.adoc[ROADMAP.adoc]; this page says what is still open there and who can move it.
+Nothing is released, and no capsule is published.
+
+== Waiting for the owner
+
+[cols="1,4,3",options="header"]
+|===
+| # | Item | What it blocks
+
+| 1
+| Put the release channel's address and public key in `src/definitions/release-channel` (it is empty), then tag, sign
+  offline and publish: link:../RELEASING.adoc[RELEASING.adoc]. The release workflow has never run.
+| Every consumer that wants `idris2x pin 0.8.0` against a key it trusts, starting with zig-boringtls (issue #46)
+
+| 2
+| Apply `.github/rulesets/Chaos-Gate.json` and `.github/rulesets/Required-Checks.json`. No status check is required on
+  `main` today.
+| Phase 1, "Chaos suite as the launcher's CI gate"
+
+| 3
+| Rule on two agent design calls: `pin` stops when `idris2x.toml` changes channel while it waits, and `pin` keeps the
+  verified manifest before it writes the lock (ROADMAP, Phase 2 points).
+| Phase 2, "each fixed or ruled on"
+
+| 4
+| Send, or decline to send, the two upstream drafts in `docs/upstream/`.
+| Nothing in this repository
+|===
+
+== Work an agent or contributor can take
+
+. *Dependencies.* `Cargo.lock` holds `serde` and `serde_core` 1.0.229, which crates.io has yanked; 1.0.230 is out. A locked
+  build still works, and `deny.toml` only warns on a yanked crate.
+. *Phase 2 review points* still open in ROADMAP: the `E-NETWORK` label, temporary files named by process id, `gc`
+  silent about names it did not write, no test for an https mirror that redirects to http, and `exec` waiting for its
+  capsule lock with no time limit.
+. *Proofs.* No receipt yet for STORE-1, STORE-2, TRUST-1, EXEC-1 or GC-1 (Creusot, and Verus run or recorded as
+  unsupported), EXEC-2 (Kani) or DX-PROV-1 (headless). DATE-1 is the only one proved in CI. The Idris 2 ABI module for the
+  lock, `capsule.json` and `channel-v1` is not written. See link:PROOF-STATUS.adoc[PROOF-STATUS.adoc].
+. *Phase 2 trust layer.* Mirrors, hedged fetch, nightly canaries, SLSA provenance and SBOM, two-tier keys, overlays,
+  air-gap bundles, and the message design applied to every output.
+. *Known proof-gate failure.* `scripts/check-proofs.sh idris2` ends in `RESULT: FAIL` on Idris 2 0.8.0: `resolveComplete` in
+  `.machine_readable/coaptation/core/Coaptation.idr` is not covering. It is a template file, to be fixed upstream
+  (link:BEYOND-REPO.adoc[BEYOND-REPO.adoc], item 4c).
+. *Golden path needs more than a plain install.* `just test && just quality` type-checks `lab/diagnostics`, which needs `idris2`
+  on PATH with its API package (`make install-api` upstream). Nothing says so, and without them the run fails.
+. *Tests.* Fuzzing of archive extraction, and unit and property tests of the pure core
+  (link:TEST-NEEDS.adoc[TEST-NEEDS.adoc]).
+
+== Follow-ons, outside "complete"
+
+Windows Tier 2 and the bounded maintenance agent (Phase 3).

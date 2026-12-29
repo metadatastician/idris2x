@@ -10,6 +10,11 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 
 ==== Added
 
+* `docs/status/OPEN.adoc`: one page of what is open and who can move it.
+* `E-PIN-NOT-FOUND/no-lock` names `IDRIS2X_LOCK`; it said the lock is read from the current directory only, which was wrong.
+  A test runs `exec` from a subdirectory with it, and the consumer kit documents it (issue #46).
+* `scripts/check-msg-negatives.sh` builds its scratch crates from the launcher's `Cargo.lock`. Without a lock, cargo refused
+  `serde_core` 1.0.229 once it was yanked, and the weekly `Wiki sync` run failed from 2026-12-14.
 * `tests/capsule_wrapper_test.sh`: a hermetic test of the factory's `bin/idris2` wrapper (ADR 0018) on stub prefixes with
   the build-time Chez deleted, run on every pull request in `estate-rules.yml`. Canary 13 needs a full toolchain build.
 * `creusot` runs on every pull request (no path filter) so it can be a required check, and `.github/rulesets/Required-Checks.json`

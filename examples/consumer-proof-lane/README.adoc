@@ -103,6 +103,21 @@ deviation:
   why: Guix has no idris2 package; mise cannot provide it; pack builds unpinned from source
 ----
 
+== Running from a directory below the lock
+
+The lock is read from the current directory, and no parent directory is searched. A harness that changes into each
+source root first names the lock with `IDRIS2X_LOCK`. The compiler still runs in the caller's directory, and
+`idris2x.toml` is read beside the lock:
+
+[source,bash]
+----
+export IDRIS2X_LOCK="$PWD/idris2x.lock"   # at the project root; an absolute path holds in every directory
+(cd src/interface && idris2x exec --locked -- idris2 --check Abi/X.idr)
+----
+
+Every command that reads the lock takes it from there. If `IDRIS2X_CACHE` is set, make it absolute too: a relative one names a
+different store in each directory.
+
 == Switching to the release channel
 
 After the first idris2x release:
