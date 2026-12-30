@@ -10,6 +10,10 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 
 ==== Added
 
+* Attested releases, which need no signing key (ADR 0019, proposed): `src/definitions/release-trust`, `scripts/factory/make-lock.sh`,
+  `scripts/check-attested-draft.sh`, and `docs/ATTESTED-RELEASE.adoc` for consumers. The release holds a ready-made `idris2x.lock` instead
+  of `v1.json`. `tests/attested_release_test.sh` has 27 cases. Nothing is released yet.
+* `E-USAGE/no-channel` no longer says that every released build has a channel built in.
 * `docs/status/OPEN.adoc`: one page of what is open and who can move it.
 * `E-PIN-NOT-FOUND/no-lock` names `IDRIS2X_LOCK`; it said the lock is read from the current directory only, which was wrong.
   A test runs `exec` from a subdirectory with it, and the consumer kit documents it (issue #46).

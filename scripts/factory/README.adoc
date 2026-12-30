@@ -14,6 +14,7 @@ The owner signs the channel offline with the root key (`docs/MAINTAINERS.adoc`).
 | `run-canaries.sh` | Runs `tests/canaries/run.sh` on a capsule root. It fails on a failed canary, an `[XPASS]`, a skipped canary, or results that do not account for all 14. Known upstream failures are listed only in `tests/canaries/expected-fail.txt` (today `unicode_paths` and `space_store_compiled` on Idris 2 0.8.0, `docs/status/UPSTREAM-NOTES.adoc`); `run.sh` reports them `[XFAIL]`, and this script names each one in its output.
 | `prove-capsule.sh` | Makes a throwaway signify key and a one-target channel, serves it on localhost with `examples/fixture_server`, and installs the capsule with the Rust launcher. Then runs `exec`, `verify`, the canaries and `selftest`. The key stays in the work directory.
 | `check-matrix.sh` | Fails if the matrices in `factory.yml` differ from the Tier 1 rows of `targets.toml`.
+| `make-lock.sh` | Turns that manifest into the `idris2x.lock` of an attested release (ADR 0019), byte for byte what `idris2x pin` would write apart from its `channel`. `tests/attested_release_test.sh` compares the two.
 | `make-channel.sh` | Turns a directory of `<triple>.bundle.json` files into an unsigned `v1.json`. It refuses a missing Tier 1 target, a duplicate target, a malformed field, a non-https URL or a past expiry. It re-checks the result against the rules of `channel-v1.schema.json`, written out in jq, because the repository has no JSON Schema validator.
 |===
 

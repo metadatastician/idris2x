@@ -5,10 +5,13 @@
 # Release workflow for idris2x, triggered by version tags (v*).
 #
 # It builds the launcher for the four tier 1 targets, calls the capsule factory
-# (factory.yml), assembles an UNSIGNED channel manifest (v1.json) and leaves a
-# DRAFT release holding every asset. It never signs and never publishes: the
-# owner signs v1.json offline with the root signify key and publishes the draft
-# (scripts/sign-channel.sh, docs/RELEASING.adoc). No private key is used here.
+# (factory.yml) and leaves a DRAFT release holding every asset. It never
+# publishes, and no private key is used here. src/definitions/release-trust says
+# how the release is trusted (ADR 0019, docs/RELEASING.adoc):
+#   attested  the draft holds a ready-made idris2x.lock; the owner checks it with
+#             scripts/check-attested-draft.sh and publishes it.
+#   signed    the draft holds an UNSIGNED v1.json; the owner signs it offline with
+#             the root signify key (scripts/sign-channel.sh) and publishes it.
 name: Release
 on:
   push:
@@ -21,11 +24,13 @@ permissions:
   contents: read
 jobs:
   version:
-    name: Tag matches Cargo.toml, built-in channel is set
+    name: Tag matches Cargo.toml, release trust is set
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
+    outputs:
+      trust: ${{ steps.trust.outputs.trust }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,10 +43,15 @@ jobs:
           set -euo pipefail
           v=$(awk -F'"' '/^version[ \t]*=/ { print $2; exit }' Cargo.toml)
           if [ "v$v" != "$TAG" ]; then echo "::error::tag $TAG does not match version '$v' in Cargo.toml"; exit 1; fi
-      # The launchers build src/definitions/release-channel in. Empty, they would have no built-in channel, and a wrong
-      # address or key would make them refuse the channel this release publishes. sign-channel.sh checks it again.
-      - name: Check the built-in channel before any launcher is built
-        run: bash scripts/check-release-channel.sh
+      # The launchers build src/definitions/release-channel in. It must be empty for an attested release, and fit for a
+      # signed one: a wrong address or key would make them refuse the channel. The owner's script checks it again.
+      - name: Check the release trust and the built-in channel before any launcher is built
+        id: trust
+        run: |
+          set -euo pipefail
+          trust=$(bash scripts/check-release-trust.sh)
+          echo "release trust: $trust"
+          echo "trust=$trust" >> "$GITHUB_OUTPUT"
   launcher:
     name: Launcher (${{ matrix.triple }})
     needs: [version]
@@ -148,14 +158,15 @@ jobs:
     uses: ./.github/workflows/factory.yml
   assemble:
     name: Assemble the draft release
-    needs: [launcher, factory]
+    needs: [version, launcher, factory]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: write       # create the DRAFT release; nothing publishes it
       id-token: write       # mint the OIDC token the attestations are signed with
-      attestations: write   # attest the launcher tarballs and v1.json
+      attestations: write   # attest the launcher tarballs and the lock or v1.json
     env:
+      TRUST: ${{ needs.version.outputs.trust }}
       TAG: ${{ github.ref_name }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -200,22 +211,30 @@ jobs:
             exit 0
           fi
           mkdir -p work/prev
-          gh release download "$prev" --pattern v1.json --dir work/prev \
-            || { echo "::error::the previous release $prev has no v1.json to compare channel_version with"; exit 1; }
-          pcv=$(jq -er '.channel_version' work/prev/v1.json) \
-            || { echo "::error::the previous release $prev v1.json has no channel_version"; exit 1; }
+          # A signed release records its channel version in v1.json, an attested one in idris2x.lock.
+          gh release download "$prev" --pattern v1.json --pattern idris2x.lock --dir work/prev \
+            || { echo "::error::the previous release $prev has no v1.json or idris2x.lock to compare channel_version with"; exit 1; }
+          pcv=$(cat work/prev/* | jq -ers 'map(.channel_version // .channel.version | numbers) | max') \
+            || { echo "::error::the previous release $prev records no channel_version"; exit 1; }
           if [ "$cv" -le "$pcv" ]; then
             echo "::error::channel_version $cv in src/definitions/channel-version is not greater than $pcv in $prev; bump it and move the tag"; exit 1
           fi
           echo "channel_version $cv is greater than $pcv ($prev)"
-      - name: Build the unsigned channel manifest
+      - name: Build the unsigned channel manifest, and from it the lock of an attested release
         run: |
           set -euo pipefail
           expires=$(date -u -d '+90 days' +%Y-%m-%dT%H:%M:%SZ)
-          mkdir -p work/release
+          mkdir -p work/release work/manifest
           bash scripts/factory/make-channel.sh --bundles work/capsules --base-url "$RELEASE_BASE/$TAG" \
-            --channel-version "$CHANNEL_VERSION" --expires "$expires" --out work/release/v1.json
-          jq -e '.channel_version and .expires and (.bundles | length > 0)' work/release/v1.json >/dev/null
+            --channel-version "$CHANNEL_VERSION" --expires "$expires" --out work/manifest/v1.json
+          jq -e '.channel_version and .expires and (.bundles | length > 0)' work/manifest/v1.json >/dev/null
+          # An attested release does not hold v1.json: with no signature, no launcher would accept it.
+          case "$TRUST" in
+            attested) bash scripts/factory/make-lock.sh --manifest work/manifest/v1.json \
+                        --lock-url "$RELEASE_BASE/$TAG/idris2x.lock" --out work/release/idris2x.lock ;;
+            signed) cp work/manifest/v1.json work/release/v1.json ;;
+            *) echo "::error::unknown release trust '$TRUST'"; exit 1 ;;
+          esac
       - name: Collect the assets and write SHA256SUMS
         run: |
           set -euo pipefail
@@ -227,16 +246,19 @@ jobs:
           (cd work/release && sha256sum -- * > ../SHA256SUMS.tmp)
           mv work/SHA256SUMS.tmp work/release/SHA256SUMS
           cat work/release/SHA256SUMS
-      - name: Attest the launcher tarballs and v1.json
+      - name: Attest the launcher tarballs and the lock or v1.json
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             work/release/idris2x-*.tar.gz
-            work/release/v1.json
+            work/release/${{ needs.version.outputs.trust == 'attested' && 'idris2x.lock' || 'v1.json' }}
       - name: Create the DRAFT release (never published here)
         run: |
           set -euo pipefail
-          gh release create "$TAG" --draft --verify-tag --title "$TAG" \
-            --notes "Draft. v1.json is UNSIGNED: the owner signs it offline and publishes it (docs/RELEASING.adoc). Do not use before it is published." \
+          case "$TRUST" in
+            attested) notes="Idris 2 and Chez Scheme for four platforms, pinned by the attached idris2x.lock. This release is trusted through GitHub build attestations, not a signing key (ADR 0019), so \`idris2x pin\` has no built-in channel. Check the lock and your launcher with \`gh attestation verify\` before use: https://github.com/$GH_REPO/blob/$TAG/docs/ATTESTED-RELEASE.adoc" ;;
+            *) notes="Draft. v1.json is UNSIGNED: the owner signs it offline and publishes it (docs/RELEASING.adoc). Do not use before it is published." ;;
+          esac
+          gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes "$notes" \
             work/release/*
           gh release view "$TAG" --json isDraft,assets --jq '"draft=\(.isDraft) assets=\(.assets | length)"'

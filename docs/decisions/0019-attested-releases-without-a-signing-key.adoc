@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+= ADR 0019. A release can be trusted through build attestations and a ready-made lock, without a signing key
+
+Date: 2026-12-30
+
+== Status
+
+Proposed. The owner chose this route for the first release on 2026-12-30. It adds a second way to publish beside ADR 0008,
+whose rules for signed channels stand unchanged. Merging this ADR accepts it; it does not publish anything.
+
+== Context
+
+ADR 0008 makes `v1.json`, signed offline with the owner's root key, the only thing a launcher can pin from. No public key is
+committed, `src/definitions/release-channel` is empty, and `release.yml` rightly refuses to build a release without it. So
+nothing is published, and consumers wait (issue #46).
+
+Two facts make another route possible:
+
+* `install --locked` and `exec --locked` need only `idris2x.lock` and the capsule bytes (ADR 0008, I4). The channel and its
+  signature matter only to `pin`.
+* The release workflow already attests every capsule and launcher. GitHub signs those attestations for the workflow run, with
+  no key that anyone here holds.
+
+== Decision
+
+`src/definitions/release-trust` holds one word, and the release workflow stops before building if it is anything else:
+
+`attested`:: The release holds a ready-made `idris2x.lock` for every tier 1 target, attested like the other files. There is no
+  `v1.json`, because no launcher would accept it unsigned. `release-channel` must be empty.
+`signed`:: As ADR 0008 and `docs/RELEASING.adoc` describe. `release-channel` must hold the address and the public key.
+
+The word is written down, not inferred from an empty `release-channel`. A key that goes missing must stop a signed release,
+never turn it into an attested one (I3).
+
+`scripts/factory/make-lock.sh` derives the lock from the manifest that `make-channel.sh` checked. Its bytes are what `pin`
+would write, except for `channel`, which names the lock's own address and the word `github-attestation` in place of a key id.
+A later `pin` from a signed channel sees another address and starts from that channel's versions, so moving to `signed` needs
+no change in a consumer beyond pinning again.
+
+The owner still holds the last gate. The workflow leaves a draft; `scripts/check-attested-draft.sh` checks it, and only the
+owner publishes. The launcher does not change, apart from the wording of `E-USAGE/no-channel`.
+
+== Consequences
+
+=== Positive
+
+* A release needs no secret, so there is nothing to lose, leak or rotate, and no manifest to sign again every 90 days.
+* An installed lock keeps working for ever, as before.
+
+=== Negative
+
+* `idris2x pin` has no built-in channel. A project moves to a new version by taking the lock from a newer release.
+* There is no expiry and no rollback check: nothing tells a project that its lock is old. Code review of the committed lock is
+  the only guard.
+* Trust rests on GitHub and on who can push a `v*` tag. A signed release does not depend on GitHub alone.
+* *I5 is met by the person, not the launcher.* The launcher checks every byte against the lock, but the lock is checked only
+  if someone runs `gh attestation verify` before committing it. That needs `gh`, logged in.
+
+=== Neutral
+
+* `channel-version` still rises with each release, in the lock, so that a later signed channel can carry on from it.
+
+== Not tested yet
+
+`release.yml` has never run on GitHub. `tests/attested_release_test.sh` uses a stub `gh`, so the first tag is the first real
+test of the attestations. In particular, the claim that a capsule's attestation names `factory.yml` as its signer, because
+`release.yml` calls it as a reusable workflow, comes from GitHub's documentation. If it is wrong, `check-attested-draft.sh`
+refuses the draft and nothing is published.
+
+== Alternatives
+
+* *Wait for the root key.* The most complete design, and still the destination. It leaves every consumer blocked on a key.
+* *Let `pin` accept an unsigned manifest.* Refused: it would weaken I5 for every channel.
+* *Verify Sigstore attestations in the launcher.* It would close the I5 gap above, but brings a large dependency on the trust path,
+  which ADR 0008 and the complexity budget (ADR 0015) rule out for now.

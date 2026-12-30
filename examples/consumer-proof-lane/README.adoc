@@ -118,9 +118,12 @@ export IDRIS2X_LOCK="$PWD/idris2x.lock"   # at the project root; an absolute pat
 Every command that reads the lock takes it from there. If `IDRIS2X_CACHE` is set, make it absolute too: a relative one names a
 different store in each directory.
 
-== Switching to the release channel
+== Switching to a release
 
-After the first idris2x release:
+If the release has no signing key (ADR 0019), take its `idris2x.lock` as link:../../docs/ATTESTED-RELEASE.adoc[ATTESTED-RELEASE.adoc]
+says, remove the trial `[channel]` table from `idris2x.toml`, and replace the `cargo install` line with the release download.
+
+After the first signed release:
 
 . set `url` and `key` in `idris2x.toml` to the release channel (or drop both, once a launcher release embeds the key);
 . run `idris2x pin 0.8.0` and commit the new `idris2x.lock`;

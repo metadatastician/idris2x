@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+= Using a release that has no signing key
+
+Some idris2x releases are trusted through GitHub's build attestations instead of a signing key
+(link:decisions/0019-attested-releases-without-a-signing-key.adoc[ADR 0019]). Such a release holds a ready-made
+`idris2x.lock`. You check it once, commit it, and never need `idris2x pin`.
+
+*State (2026-12-30).* No release exists yet, so these commands have not been run against a real one.
+
+== Once per project, and again for each new version
+
+You need `gh`, logged in. Choose the release, and the target of your machine:
+
+[source,bash]
+----
+tag=v0.1.0 target=x86_64-unknown-linux-gnu   # or aarch64-unknown-linux-gnu, aarch64-apple-darwin, x86_64-apple-darwin
+repo=metadatastician/idris2x
+gh release download "$tag" --repo "$repo" --pattern idris2x.lock --pattern "idris2x-$tag-$target.tar.gz"
+for f in idris2x.lock "idris2x-$tag-$target.tar.gz"; do
+  gh attestation verify "$f" --repo "$repo" --signer-workflow "$repo/.github/workflows/release.yml" \
+    --source-ref "refs/tags/$tag" --deny-self-hosted-runners || { echo "do not use $f" >&2; break; }
+done
+----
+
+Stop if either check fails. If both pass, commit `idris2x.lock` at the root of your project and put the `idris2x` program from
+the archive on your `PATH`. The lock holds the digest of the toolchain for each platform, so checking the lock covers them all.
+
+== Every time after that
+
+[source,bash]
+----
+idris2x install --locked
+idris2x exec --locked -- idris2 --check Main.idr
+----
+
+Neither command needs `gh`, a channel or a key. The launcher refuses any download whose digest is not the one in the lock.
+
+== What you do not get
+
+* `idris2x pin` stops with `E-USAGE`, because there is no channel to pin from. To move to a new version, repeat the first step
+  with the newer release.
+* Nothing warns you that a lock is old, or that a newer release exists.
+* The check at the start is yours to make. If you skip it, you trust whoever gave you the file.
+
+When releases are signed, `idris2x pin 0.8.0` will replace this lock with one from the signed channel.
