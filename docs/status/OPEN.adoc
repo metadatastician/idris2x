@@ -13,9 +13,9 @@ Nothing is released, and no capsule is published.
 | # | Item | What it blocks
 
 | 1
-| Put the release channel's address and public key in `src/definitions/release-channel` (it is empty), then tag, sign
-  offline and publish: link:../RELEASING.adoc[RELEASING.adoc]. The release workflow has never run.
-| Every consumer that wants `idris2x pin 0.8.0` against a key it trusts, starting with zig-boringtls (issue #46)
+| Publish the first release: merge ADR 0019, tag `v0.1.0`, check the draft with `scripts/check-attested-draft.sh`, publish it
+  (link:../RELEASING.adoc[RELEASING.adoc]). It needs no signing key. The release workflow has never run.
+| Every consumer that wants a trusted lock for Idris 2 0.8.0, starting with zig-boringtls (issue #46)
 
 | 2
 | Apply `.github/rulesets/Chaos-Gate.json` and `.github/rulesets/Required-Checks.json`. No status check is required on
@@ -30,6 +30,10 @@ Nothing is released, and no capsule is published.
 | 4
 | Send, or decline to send, the two upstream drafts in `docs/upstream/`.
 | Nothing in this repository
+
+| 5
+| Move to signed releases with the root key (ADR 0008), whenever that suits.
+| `idris2x pin` from a released launcher, expiry and rollback checks
 |===
 
 == Work an agent or contributor can take

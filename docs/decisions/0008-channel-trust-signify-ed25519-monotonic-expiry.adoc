@@ -6,6 +6,8 @@ Date: 2026-11-09
 
 == Status
 
+ADR 0019 adds attested releases, which have no channel. Everything below holds for a signed channel.
+
 Accepted (Phase 0 prototype drills: tampered manifest, wrong key, rollback and expiry all fail loudly with stable exit codes).
 
 == Context

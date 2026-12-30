@@ -4,7 +4,9 @@
 = Releasing idris2x
 :toc: macro
 
-How a Phase 1 tag becomes a published release. CI builds and drafts; the owner signs and publishes.
+How a tag becomes a published release. CI builds and drafts; the owner checks and publishes. `src/definitions/release-trust` says
+which of two kinds it is (link:decisions/0019-attested-releases-without-a-signing-key.adoc[ADR 0019]): `attested` needs no signing key
+and is the current setting, `signed` needs the root key.
 No private key is ever on GitHub or with an agent (link:decisions/0010-hosting-and-survivability.adoc[ADR 0010],
 link:MAINTAINERS.adoc[MAINTAINERS]).
 
@@ -13,7 +15,32 @@ Treat the first release as a rehearsal of this page.
 
 toc::[]
 
-== What a release holds
+== An attested release, without a signing key
+
+It holds the four capsules, the four launcher tarballs, `idris2x.lock` and `SHA256SUMS`. There is no `v1.json`.
+
+. *Bump the versions.* `version` in `Cargo.toml` (and `Cargo.lock`) names the tag. `src/definitions/channel-version` must be greater than
+  the one in the previous release; the first release holds `1`. Merge by pull request.
+. *Tag and push.* Tag the merge commit `vX.Y.Z`, signed, and push the tag. The build writes public attestations as it runs, before
+  anything is published.
+. *Wait for the Release workflow.* It leaves a *draft* release and never publishes it.
+. *Check the draft*, in a checkout, with `gh` logged in:
++
+----
+git fetch origin tag vX.Y.Z
+scripts/check-attested-draft.sh vX.Y.Z
+----
++
+It refuses unless the draft holds exactly the expected files, the lock describes them, and each one has an attestation from this
+repository's workflow for this tag. It needs no key and changes nothing.
+. *Publish.* Run the `gh release edit` command it prints. A published release cannot be changed.
+
+Consumers follow link:ATTESTED-RELEASE.adoc[ATTESTED-RELEASE.adoc]. To move to signed releases later, set `release-trust` to `signed` and fill
+`release-channel` in the same pull request.
+
+The rest of this page is about signed releases. "If something is wrong" applies to both.
+
+== What a signed release holds
 
 * Four capsules, one per tier 1 target in `src/definitions/targets.toml`, each attested by the factory.
 * Four launcher tarballs `idris2x-<tag>-<triple>.tar.gz` (binary plus licence files), attested by `release.yml`.
@@ -21,10 +48,11 @@ toc::[]
 * `SHA256SUMS` over every other asset.
 * After your step 5, `v1.json.sig`, the signify signature that only you can make.
 
-== Steps
+== Steps of a signed release
 
 . *Bump the channel version.* Edit `src/definitions/channel-version`: one integer, greater than the `channel_version` in the
-  previous release's `v1.json`. The first release holds `1`. Before the first release, also set the built-in channel:
+  previous release. The first release holds `1`. Before the first signed release, set `src/definitions/release-trust` to
+  `signed`, and set the built-in channel:
   `src/definitions/release-channel` holds one line, the address
   `https://github.com/metadatastician/idris2x/releases/latest/download/v1.json`, one space, and the second line of your
   root `.pub` file (it starts with `RW`). The launchers build that line in, so a project needs no `[channel]` table in
